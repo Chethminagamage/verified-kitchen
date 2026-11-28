@@ -1,20 +1,14 @@
 import { TriangleAlert } from "lucide-react";
 
-import { BrandLogo } from "@/shared/components/ui/Brand";
-
 import { SETUP_MESSAGES, type SetupLink } from "../model/setup.model";
 
+import AuthShell from "./components/AuthShell";
 import SetupPasswordForm from "./components/SetupPasswordForm";
 
 /** Landing page of an invitation or password-reset link. */
 export default function AccountSetupView({ link }: { link: SetupLink | null }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-md">
-        <div className="mb-8">
-          <BrandLogo tone="light" height={52} />
-        </div>
-        <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <AuthShell>
           {link ? (
             <>
               <p className="text-sm font-medium text-emerald-600">
@@ -37,8 +31,6 @@ export default function AccountSetupView({ link }: { link: SetupLink | null }) {
               <p className="mt-2 text-sm text-slate-600">{SETUP_MESSAGES.invalidLink}</p>
             </div>
           )}
-        </section>
-      </div>
-    </main>
+    </AuthShell>
   );
 }

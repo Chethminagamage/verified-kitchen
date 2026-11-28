@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Inside the admin site (sign-in pages included): `admin:` styles apply. */
+@custom-variant admin (&:where([data-console="admin"], [data-console="admin"] *));
+
 /*
  * The console is a light interface (white cards on a slate-50 canvas), so the
  * page background is fixed rather than following the system dark mode, which
@@ -24,6 +27,68 @@
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --animate-toast-in: toast-in 0.25s ease-out both;
   --animate-row-highlight: row-highlight 1.6s ease-out both;
+}
+
+/*
+ * Accent colour of each site, so the kitchen console (green) and the admin
+ * console (amber) are easy to tell apart. Used for navigation, links,
+ * headings, focus rings and primary buttons, never for status: "live",
+ * "verified" or "reporting" stay green and warnings stay amber everywhere.
+ * Not `inline`, so a section of the page (the admin site) can re-point them.
+ */
+@theme {
+  --color-accent-50: var(--color-emerald-50);
+  --color-accent-100: var(--color-emerald-100);
+  --color-accent-200: var(--color-emerald-200);
+  --color-accent-300: var(--color-emerald-300);
+  --color-accent-400: var(--color-emerald-400);
+  --color-accent-500: var(--color-emerald-500);
+  --color-accent-600: var(--color-emerald-600);
+  --color-accent-700: var(--color-emerald-700);
+  --color-accent-800: var(--color-emerald-800);
+  /* Text on a solid accent background. */
+  --color-on-accent: var(--color-white);
+  /* The main ("primary") button. */
+  --color-btn: var(--color-slate-900);
+  --color-btn-hover: var(--color-slate-800);
+  --color-on-btn: var(--color-white);
+}
+
+/* Admin console: charcoal and amber. */
+[data-console="admin"] {
+  /* A plain system font, as most admin tools use (San Francisco on Mac, Segoe UI on Windows, else Arial). */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-accent-50: var(--color-amber-50);
+  --color-accent-100: var(--color-amber-100);
+  --color-accent-200: var(--color-amber-200);
+  --color-accent-300: var(--color-amber-300);
+  --color-accent-400: var(--color-amber-400);
+  --color-accent-500: var(--color-amber-500);
+  --color-accent-600: var(--color-amber-600);
+  --color-accent-700: var(--color-amber-700);
+  --color-accent-800: var(--color-amber-800);
+  --color-on-accent: var(--color-zinc-950);
+  --color-btn: var(--color-amber-500);
+  --color-btn-hover: var(--color-amber-400);
+  --color-on-btn: var(--color-zinc-950);
+}
+
+/* Inspector console: navy and blue, plain system font (a government tool). */
+[data-console="inspector"] {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-accent-50: var(--color-blue-50);
+  --color-accent-100: var(--color-blue-100);
+  --color-accent-200: var(--color-blue-200);
+  --color-accent-300: var(--color-blue-300);
+  --color-accent-400: var(--color-blue-400);
+  --color-accent-500: var(--color-blue-600);
+  --color-accent-600: var(--color-blue-700);
+  --color-accent-700: var(--color-blue-700);
+  --color-accent-800: var(--color-blue-800);
+  --color-on-accent: var(--color-white);
+  --color-btn: var(--color-blue-700);
+  --color-btn-hover: var(--color-blue-800);
+  --color-on-btn: var(--color-white);
 }
 
 @keyframes fade-in {

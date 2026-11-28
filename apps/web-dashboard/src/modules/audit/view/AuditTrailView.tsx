@@ -8,6 +8,7 @@ import type { AuditPage } from "../model/audit.model";
 
 import AuditRecordTable from "./components/AuditRecordTable";
 import ChainIntegrityPanel from "./components/ChainIntegrityPanel";
+import InspectorActivityPanel from "./components/InspectorActivityPanel";
 
 interface AuditTrailViewProps {
   data: AuditPage;
@@ -55,6 +56,10 @@ export default function AuditTrailView({ data, kitchenId }: AuditTrailViewProps)
           description="Records that could not be confirmed and need attention."
         />
       </section>
+
+      <div className="mt-8">
+        <InspectorActivityPanel data={data.inspector} timezone={data.timezone} />
+      </div>
 
       <div className="mt-8">
         <AuditRecordTable records={data.records} total={data.counts.total} timezone={data.timezone} />

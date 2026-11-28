@@ -17,6 +17,8 @@ function mediaPattern() {
 }
 
 const nextConfig: NextConfig = {
+  // The Fabric client (inspector console) uses gRPC; keep it out of the server bundle.
+  serverExternalPackages: ["@hyperledger/fabric-gateway", "@grpc/grpc-js", "pkcs11js"],
   images: {
     remotePatterns: mediaPattern(),
   },

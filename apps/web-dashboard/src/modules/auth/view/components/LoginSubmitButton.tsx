@@ -2,10 +2,9 @@
 
 import { useFormStatus } from "react-dom";
 
-import {
-  LoaderCircle,
-  LogIn,
-} from "lucide-react";
+import { LoaderCircle, LogIn } from "lucide-react";
+
+import { authButtonClass } from "./AuthShell";
 
 export default function LoginSubmitButton() {
   const { pending } = useFormStatus();
@@ -14,7 +13,7 @@ export default function LoginSubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-70"
+      className={authButtonClass}
     >
       {pending ? (
         <>

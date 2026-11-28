@@ -4,10 +4,11 @@
  */
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/40 disabled:cursor-not-allowed disabled:opacity-60";
 
 const TONES = {
-  primary: "bg-slate-900 text-white hover:bg-slate-800",
+  // Follows the site: dark on the kitchen console, amber on the admin console.
+  primary: "bg-btn text-on-btn hover:bg-btn-hover",
   dark: "bg-slate-900 text-white hover:bg-slate-800",
   danger: "bg-red-600 text-white hover:bg-red-700",
   outline: "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50",

@@ -24,6 +24,7 @@ class Kitchen {
     required this.ratingUpdatedAt,
     required this.monitoredNow,
     this.bannerPath,
+    this.licenceNumber,
   });
 
   final String id;
@@ -49,6 +50,9 @@ class Kitchen {
 
   /// Banner photo in the kitchen-media bucket; null = show the emoji.
   final String? bannerPath;
+
+  /// Food business licence / PHI registration number, shown like delivery apps show a food-safety licence.
+  final String? licenceNumber;
 
   /// Has hygiene evidence (verified, incomplete or pending).
   bool get isMonitored => status != HygieneStatus.notMonitored;
@@ -93,8 +97,15 @@ class Kitchen {
       ratingUpdatedAt: json['rating_updated_at'] == null ? null : DateTime.parse(json['rating_updated_at'] as String),
       monitoredNow: (json['monitored_now'] as bool?) ?? false,
       bannerPath: json['banner_path'] as String?,
+      licenceNumber: blankToNull(json['licence_number'] as String?),
     );
   }
+}
+
+/// Trims [v]; an empty value counts as missing.
+String? blankToNull(String? v) {
+  final t = v?.trim();
+  return (t == null || t.isEmpty) ? null : t;
 }
 
 /// One day of the 7-day hygiene trend (marketplace_rating_history).

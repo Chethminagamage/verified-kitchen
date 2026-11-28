@@ -25,6 +25,10 @@ export default async function DashboardLayout({
   if (session.role === "admin" && !session.disabled) {
     redirect("/admin");
   }
+  // Inspectors work in the inspector console.
+  if (session.role === "phi" && !session.disabled) {
+    redirect("/inspector");
+  }
 
   // Defence in depth: customer and disabled sessions never render any dashboard page.
   if (session.disabled || !isKitchenRole(session.role)) {

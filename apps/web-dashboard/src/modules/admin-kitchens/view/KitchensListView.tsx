@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Plus } from "lucide-react";
 
 import { PLATFORM_TIMEZONE } from "@/modules/admin/model/admin.model";
+import KitchenAvatar from "@/modules/admin/view/components/KitchenAvatar";
 import { EmptyState, PageHeader, Pill } from "@/modules/admin/view/components/ui";
 import { formatDateTime } from "@/shared/utils/time";
 
@@ -45,8 +46,8 @@ export default function KitchensListView({ kitchens }: { kitchens: KitchenSummar
               {kitchens.map((k) => (
                 <tr key={k.id} className="transition hover:bg-slate-50/70">
                   <td className="px-5 py-4">
-                    <Link href={`/admin/kitchens/${k.id}`} className="flex items-center gap-3 font-medium text-slate-900 hover:text-emerald-700">
-                      <span aria-hidden className="text-xl">{k.emoji ?? "🍽️"}</span>
+                    <Link href={`/admin/kitchens/${k.id}`} className="flex items-center gap-3 font-medium text-slate-900 hover:text-accent-700">
+                      <KitchenAvatar name={k.name} bannerUrl={k.bannerUrl} />
                       <span>
                         {k.name}
                         <span className="block font-mono text-xs font-normal text-slate-400">{k.code}</span>
@@ -69,7 +70,7 @@ export default function KitchensListView({ kitchens }: { kitchens: KitchenSummar
                   <td className="px-5 py-4">{k.operators || <span className="text-slate-400">None</span>}</td>
                   <td className="px-5 py-4 text-slate-500">{formatDateTime(k.createdAt, PLATFORM_TIMEZONE)}</td>
                   <td className="px-5 py-4 text-right">
-                    <Link href={`/admin/kitchens/${k.id}`} aria-label={`Open ${k.name}`} className="inline-flex text-slate-400 hover:text-emerald-600">
+                    <Link href={`/admin/kitchens/${k.id}`} aria-label={`Open ${k.name}`} className="inline-flex text-slate-400 hover:text-accent-600">
                       <ChevronRight className="h-5 w-5" />
                     </Link>
                   </td>

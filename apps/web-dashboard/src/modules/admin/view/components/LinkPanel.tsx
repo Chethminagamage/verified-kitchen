@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Link2 } from "lucide-react";
 
 import type { ActionState } from "../../model/admin.model";
+import { INVITE_LINK_LIFETIME } from "@/modules/admin-accounts/model/accounts.model";
 
 type Link = NonNullable<NonNullable<ActionState>["link"]>;
 
@@ -31,7 +32,7 @@ export default function LinkPanel({ link }: { link: Link }) {
         {link.purpose === "setup" ? "Set-up link" : "Password reset link"} for {link.recipient}
       </p>
       <p className="mt-1 text-xs leading-5 text-slate-500">
-        Send it to them privately. It works once and expires after a limited time (normally 1 hour). Anyone
+        Send it to them privately. It works once and expires after {INVITE_LINK_LIFETIME}. Anyone
         with the link can set this account&apos;s password.
       </p>
       <div className="mt-3 flex gap-2">

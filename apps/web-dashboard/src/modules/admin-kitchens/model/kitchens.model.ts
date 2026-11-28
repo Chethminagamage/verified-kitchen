@@ -32,6 +32,10 @@ export interface KitchenListing {
   /** "HH:MM", in the kitchen's time zone. Same open and close time = open all day. */
   opensAt: string;
   closesAt: string;
+  /** Business contact number, for the platform team (not shown to customers). */
+  contactPhone: string;
+  /** Food business licence / PHI registration number (shown in the app; required to go live). */
+  licenceNumber: string;
 }
 
 export const DEFAULT_LISTING: KitchenListing = {
@@ -45,7 +49,13 @@ export const DEFAULT_LISTING: KitchenListing = {
   prepMinutes: 30,
   opensAt: "08:00",
   closesAt: "22:00",
+  contactPhone: "",
+  licenceNumber: "",
 };
+
+/** Same patterns as the database checks on kitchens.contact_phone and kitchens.licence_number. */
+const PHONE = /^\+?[0-9 ]{9,16}$/;
+const LICENCE = /^[A-Z0-9][A-Z0-9 /-]{2,39}$/;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -73,6 +83,8 @@ export function parseListingForm(formData: FormData): Parsed<KitchenListing> {
     prepMinutes: Number(field(formData, "prep_minutes")),
     opensAt: field(formData, "opens_at").slice(0, 5),
     closesAt: field(formData, "closes_at").slice(0, 5),
+    contactPhone: field(formData, "contact_phone").replace(/\s+/g, " "),
+    licenceNumber: field(formData, "licence_number").toUpperCase(),
   };
   const errors: Record<string, string> = {};
 
@@ -95,6 +107,12 @@ export function parseListingForm(formData: FormData): Parsed<KitchenListing> {
   }
   if (!TIME.test(listing.opensAt)) errors.opens_at = "Enter a time.";
   if (!TIME.test(listing.closesAt)) errors.closes_at = "Enter a time.";
+  if (listing.contactPhone && !PHONE.test(listing.contactPhone)) {
+    errors.contact_phone = "9 to 16 digits, for example 081 222 3344.";
+  }
+  if (listing.licenceNumber && !LICENCE.test(listing.licenceNumber)) {
+    errors.licence_number = "Letters, digits, spaces, / and - (3 to 40 characters).";
+  }
 
   return Object.keys(errors).length > 0 ? { ok: false, fieldErrors: errors } : { ok: true, value: listing };
 }
@@ -115,8 +133,11 @@ export interface KitchenSummary {
   code: string;
   name: string;
   location: string | null;
-  emoji: string | null;
+  /** Banner photo (thumbnail in lists); null shows the kitchen's initials. */
+  bannerUrl: string | null;
   isPublic: boolean;
+  /** Sample listing (demonstrates the app); counted apart from real kitchens. */
+  isSample: boolean;
   createdAt: string;
   rating: { status: string; grade: string | null } | null;
   devicesTotal: number;
@@ -154,6 +175,7 @@ export interface ActivityEntry {
 export interface KitchenDetail {
   id: string;
   code: string;
+  bannerUrl: string | null;
   isPublic: boolean;
   publishedAt: string | null;
   createdAt: string;

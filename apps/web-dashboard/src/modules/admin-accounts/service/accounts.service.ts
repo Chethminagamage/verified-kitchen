@@ -6,6 +6,8 @@ import {
   displayName,
   isStaffRoleValue,
   setupLinkUrl,
+  setupPageUrl,
+  INVITE_LINK_LIFETIME,
   toStaffAccount,
   type InviteInput,
   type StaffAccount,
@@ -38,35 +40,79 @@ export class AccountsService {
   }
 
   /**
-   * Invites a new staff member: creates their login, gives it the role and
-   * kitchen, and returns a one-time link for the admin to send them.
+   * Invites a new staff member: creates their login with its role and kitchen,
+   * and emails them the invitation. If the email cannot be sent, the
+   * invitation still works: the admin gets a one-time link to send instead.
    */
   async invite(input: InviteInput): Promise<ActionState> {
     return withAdminConfig(async () => {
       const origin = this.origin(); // fail before creating anything if the site URL is missing
-      const created = await this.repository.createInvitation(input.email, input.fullName);
-      if (!created.ok) {
-        return {
-          ok: false,
-          message:
-            created.reason === "exists"
-              ? `${created.message} Staff need their own account: a customer's app account cannot be used.`
-              : created.message,
-          fieldErrors: created.reason === "exists" ? { email: "Already registered." } : undefined,
-        };
+      const exists = (message: string): ActionState => ({
+        ok: false,
+        message: `${message} Staff need their own account: a customer's app account cannot be used.`,
+        fieldErrors: { email: "Already registered." },
+      });
+
+      const emailed = await this.repository.inviteByEmail(input.email, input.fullName, setupPageUrl(origin));
+      if (!emailed.ok && emailed.reason === "exists") return exists(emailed.message);
+
+      let userId: string;
+      let fallbackLink: string | null = null;
+      if (emailed.ok) {
+        userId = emailed.userId;
+      } else {
+        const created = await this.repository.createInvitation(input.email, input.fullName);
+        if (!created.ok) return created.reason === "exists" ? exists(created.message) : { ok: false, message: created.message };
+        userId = created.userId;
+        fallbackLink = setupLinkUrl(origin, created.tokenHash, "invite");
       }
 
-      const onboarded = await this.repository.onboard(created.userId, input.role, input.kitchenId);
+      const onboarded = await this.repository.onboard(userId, input.role, input.kitchenId);
       if (!onboarded.ok) {
-        await this.repository.deleteLogin(created.userId); // leave no half-made account behind
+        await this.repository.deleteLogin(userId); // leave no half-made account behind
         return { ok: false, message: onboarded.message };
       }
 
+      if (!fallbackLink) {
+        await this.repository.noteEvent(userId, "account.invitation_emailed");
+        return {
+          ok: true,
+          message: `Invitation emailed to ${input.email}. The link in it works once, for ${INVITE_LINK_LIFETIME}.`,
+        };
+      }
       return {
         ok: true,
-        message: `${input.fullName} has been invited.`,
-        link: { url: setupLinkUrl(origin, created.tokenHash, "invite"), recipient: input.fullName, purpose: "setup" },
+        message: `${input.fullName} has been invited, but the email could not be sent. Send them this link yourself.`,
+        link: { url: fallbackLink, recipient: input.fullName, purpose: "setup" },
       };
+    });
+  }
+
+  /** Emails the invitation again to someone who has not accepted it yet. */
+  async resendInvitation(userId: string): Promise<ActionState> {
+    return withAdminConfig(async () => {
+      const account = await this.get(userId);
+      if (!account || account.status !== "invited") return { ok: false, message: "Only a pending invitation can be resent." };
+      const sent = await this.repository.inviteByEmail(account.email, null, setupPageUrl(this.origin()));
+      if (!sent.ok) {
+        return { ok: false, message: "The email could not be sent. Use “New set-up link” to send them a link yourself." };
+      }
+      await this.repository.noteEvent(userId, "account.invitation_emailed");
+      return { ok: true, message: `Invitation emailed again to ${account.email}.` };
+    });
+  }
+
+  /** Withdraws an invitation that was never accepted: the unused login is removed. */
+  async cancelInvitation(userId: string): Promise<ActionState> {
+    return withAdminConfig(async () => {
+      const account = await this.get(userId);
+      if (!account || account.status !== "invited") {
+        return { ok: false, message: "Only an invitation that was never accepted can be cancelled." };
+      }
+      const result = await this.repository.cancelInvitation(userId);
+      return result.ok
+        ? { ok: true, message: `The invitation for ${account.email} was cancelled.` }
+        : { ok: false, message: result.message };
     });
   }
 

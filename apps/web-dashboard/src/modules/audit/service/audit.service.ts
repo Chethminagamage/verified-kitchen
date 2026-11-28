@@ -11,10 +11,11 @@ export class AuditService {
   constructor(private readonly repository = new AuditRepository()) {}
 
   async getPage(kitchenId: string, timezone: string, userId: string, now = new Date()): Promise<AuditPage> {
-    const [rows, counts, chain] = await Promise.all([
+    const [rows, counts, chain, inspector] = await Promise.all([
       this.repository.latest(kitchenId),
       this.repository.counts(kitchenId),
       this.verify(kitchenId, now),
+      this.repository.inspectorActivity(kitchenId),
     ]);
 
     return {
@@ -22,6 +23,7 @@ export class AuditService {
       generatedAt: now.toISOString(),
       counts: { ...counts, total: counts.verified + counts.pending + counts.failed },
       chain,
+      inspector,
       records: rows.map((r) => ({
         id: r.id,
         seq: r.chain_seq,

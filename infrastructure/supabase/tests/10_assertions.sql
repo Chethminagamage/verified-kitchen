@@ -529,8 +529,8 @@ select pg_temp.check_fails(
   'an unreasonable delivery fee is refused');
 
 select pg_temp.check(
-  (select count(*) filter (where blocking and not ok) = 5 from public.kitchen_readiness((select id from new_kitchen))),
-  'a new kitchen fails every blocking go-live check');
+  (select count(*) filter (where blocking and not ok) = 6 from public.kitchen_readiness((select id from new_kitchen))),
+  'a new kitchen fails every blocking go-live check (including the licence)');
 select pg_temp.check_fails($$select public.admin_set_kitchen_published((select id from new_kitchen), true)$$,
   'a kitchen that is not ready cannot go live');
 
@@ -573,11 +573,22 @@ select pg_temp.check(
   'the account list never includes customers');
 
 insert into public.menu_items (kitchen_id, name, price_lkr) select id, 'Lamprais', 1200 from new_kitchen;
+select pg_temp.check_fails(
+  $$select public.admin_update_kitchen((select id from new_kitchen), 'Lake View Kitchen', 'Kandy', 'Asia/Colombo',
+    'Sri Lankan', 'Home-style rice and curry.', '🍛', 250, 25, '09:00', '21:00', 'call me', null)$$,
+  'a contact number that is not a phone number is refused');
+select pg_temp.check_fails(
+  $$select public.admin_update_kitchen((select id from new_kitchen), 'Lake View Kitchen', 'Kandy', 'Asia/Colombo',
+    'Sri Lankan', 'Home-style rice and curry.', '🍛', 250, 25, '09:00', '21:00', null, '<script>')$$,
+  'a licence number with unexpected characters is refused');
 select public.admin_update_kitchen((select id from new_kitchen), 'Lake View Kitchen', 'Kandy', 'Asia/Colombo',
-  'Sri Lankan', 'Home-style rice and curry.', '🍛', 250, 25, '09:00', '21:00');
+  'Sri Lankan', 'Home-style rice and curry.', '🍛', 250, 25, '09:00', '21:00', '081 222 3344', 'kd/phi/2026-0142');
+select pg_temp.check(
+  (select licence_number = 'KD/PHI/2026-0142' and contact_phone = '081 222 3344' from public.kitchens where id = (select id from new_kitchen)),
+  'the contact number and licence are saved (licence in capitals)');
 select pg_temp.check(
   (select count(*) filter (where blocking and not ok) = 0 from public.kitchen_readiness((select id from new_kitchen))),
-  'with listing, operator, devices and menu every blocking check passes');
+  'with listing, licence, operator, devices and menu every blocking check passes');
 select pg_temp.check(
   (select not ok and not blocking from public.kitchen_readiness((select id from new_kitchen)) where item = 'reporting'),
   'silent devices are a warning, not a blocker');
@@ -796,5 +807,162 @@ select pg_temp.check((select public.send_weekly_hygiene_summary() = 1), 'the wee
 select pg_temp.check(
   (select body = 'Your favourites this week: 1 at A.' from public.customer_notifications where kind = 'weekly_summary'),
   'the weekly summary counts favourites by grade');
+
+-- ---------------------------------------------------------------------
+-- Admin overview figures and the rating change history
+-- ---------------------------------------------------------------------
+select pg_temp.check(
+  (select count(*) >= 3 and bool_or(old_grade = 'B' and new_grade = 'C')
+     from public.rating_changes where kitchen_id = :'k1'::uuid),
+  'every grade change is kept in the history, including ones not alerted (same day)');
+
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.check(
+  (select (s -> 'grades' ->> 'A')::int >= 1
+      and (s -> 'customers') ? 'new_7d'
+      and (s -> 'orders') ? 'delivered_value_7d'
+      and jsonb_array_length(s -> 'rating_changes') >= 3
+      and jsonb_typeof(s -> 'monitoring') = 'array'
+     from public.admin_overview_stats() s),
+  'an admin gets the overview figures');
+select pg_temp.check(
+  (select not exists (select 1 from jsonb_array_elements(s -> 'monitoring') m where m ->> 'name' like '%(demo)%')
+     from public.admin_overview_stats() s),
+  'monitoring status lists real kitchens only');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.check_fails($$select public.admin_overview_stats()$$, 'only administrators can read the overview figures');
+reset role;
+set request.jwt.claim.sub = '';
+
+select pg_temp.check(
+  (select bool_and(not is_sample) from public.kitchens where code in ('kitchen-001', 'kitchen-002')),
+  'kitchens are real unless flagged as a sample listing');
+select pg_temp.check(
+  not exists (select 1 from public.kitchens where code like 'demo-%'),
+  'no kitchen code says "demo"');
+
+-- ---------------------------------------------------------------------
+-- Cancelling an invitation that was never accepted
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email, invited_at) values ('77777777-7777-7777-7777-777777777777', 'not-yet@test', now());
+-- The test operator has accepted their invitation and signed in.
+update auth.users set email_confirmed_at = now(), last_sign_in_at = now() where id = '22222222-2222-2222-2222-222222222222';
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.admin_onboard_staff('77777777-7777-7777-7777-777777777777', 'operator', :'k1'::uuid);
+select pg_temp.check((select public.admin_cancel_invitation('77777777-7777-7777-7777-777777777777') = 'not-yet@test'),
+  'an unaccepted invitation can be cancelled');
+select pg_temp.check_fails($$select public.admin_cancel_invitation('22222222-2222-2222-2222-222222222222')$$,
+  'an account that is in use cannot be cancelled as an invitation');
+select pg_temp.check(
+  (select count(*) = 1 from public.admin_audit_log where action = 'account.invitation_cancelled' and target_label = 'not-yet@test'),
+  'cancelling an invitation is in the activity log');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.check_fails($$select public.admin_cancel_invitation('77777777-7777-7777-7777-777777777777')$$,
+  'only administrators can cancel invitations');
+reset role;
+set request.jwt.claim.sub = '';
+
+-- ---------------------------------------------------------------------
+-- Public Health Inspector console and audit anchoring
+--   8888 = inspector assigned to kitchen-002 (k2) only; the operator 2222 also works there.
+--   (kitchen-002 is used because an earlier test leaves kitchen-001's chain tampered.)
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email) values ('88888888-8888-8888-8888-888888888888', 'phi@test');
+update public.profiles set role = 'phi', full_name = 'Inspector Perera' where id = '88888888-8888-8888-8888-888888888888';
+insert into public.user_kitchens (user_id, kitchen_id) values ('88888888-8888-8888-8888-888888888888', :'k2'::uuid);
+insert into public.user_kitchens (user_id, kitchen_id) values ('22222222-2222-2222-2222-222222222222', :'k2'::uuid)
+on conflict do nothing;
+set role service_role;
+insert into public.violations (kitchen_id, occurred_at, pillar, source, indicator, title, severity)
+values (:'k2'::uuid, now() - interval '2 hours', 'personal', 'ai', 'no_gloves', 'Food handled without gloves', 'medium');
+reset role;
+select count(*) as k2_violations from public.violations where kitchen_id = :'k2'::uuid \gset
+
+set role authenticated;
+set request.jwt.claim.sub = '88888888-8888-8888-8888-888888888888';
+select pg_temp.check((select count(*) = 0 from public.violations), 'inspectors do not read kitchen tables directly');
+select pg_temp.check((select count(*) = 0 from public.orders), 'inspectors never see customer orders');
+select pg_temp.check((select count(*) = 1 from public.inspector_kitchens()), 'an inspector lists only their assigned kitchens');
+select pg_temp.check((select public.inspector_kitchen(:'k2'::uuid) ->> 'code') = 'kitchen-002', 'an inspector opens an assigned kitchen');
+select public.inspector_kitchen(:'k2'::uuid);
+select pg_temp.check_fails(format('select public.inspector_kitchen(%L)', :'k1'), 'an inspector cannot open a kitchen not assigned to them');
+select pg_temp.check((select count(*) = 30 from public.inspector_daily_scores(:'k2'::uuid, 30)), 'the hygiene timeline has one row per day');
+select pg_temp.check((select count(*) = :k2_violations from public.inspector_violations(:'k2'::uuid)), 'the inspector sees every violation of the kitchen');
+select pg_temp.check_fails(format('select public.inspector_daily_scores(%L, 3)', :'k2'), 'the timeline range is limited');
+
+select public.inspector_record_inspection(:'k2'::uuid, (now() at time zone 'Asia/Colombo')::date, 82, 'b',
+  'Floors clean; one handwash station without soap.', 'Refill soap dispensers daily.',
+  (now() at time zone 'Asia/Colombo')::date + 14) as inspection_id \gset
+select pg_temp.check((select grade = 'B' and inspector_name = 'Inspector Perera' from public.inspector_inspections(:'k2'::uuid)
+                      where id = :'inspection_id'::uuid), 'an inspection is recorded with the inspector''s name');
+select pg_temp.check_fails(format($q$select public.inspector_record_inspection(%L, current_date + 3, 80, 'A', 'Inspected in the future?')$q$, :'k2'),
+  'an inspection cannot be dated in the future');
+select pg_temp.check_fails(format($q$select public.inspector_record_inspection(%L, current_date, 80, 'E', 'Grade E does not exist.')$q$, :'k2'),
+  'the grade must be A to D');
+select pg_temp.check_fails(format($q$select public.inspector_record_inspection(%L, current_date, 80, 'A', 'Too short')$q$, :'k2'),
+  'findings must be written out');
+select pg_temp.check_fails(format($q$select public.inspector_record_inspection(%L, current_date, 80, 'A', 'All good in the kitchen.', null, current_date - 1)$q$, :'k2'),
+  'the follow-up date must be after the inspection');
+select pg_temp.check_fails(format($q$select public.inspector_record_inspection(%L, current_date, 80, 'A', 'All good in the kitchen.')$q$, :'k1'),
+  'an inspector cannot record an inspection for another kitchen');
+select pg_temp.check_fails($$select * from public.audit_anchor_candidates()$$, 'inspectors cannot use the anchoring functions');
+
+-- The operator of kitchen-002 sees the inspection and who looked at their records.
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.check((select count(*) = 1 from public.inspections where kitchen_id = :'k2'::uuid), 'the operator sees inspections of their kitchen');
+select pg_temp.check(
+  (select count(*) filter (where action = 'kitchen.viewed') = 1 and count(*) filter (where action = 'inspection.recorded') = 1
+     from public.inspector_access_log where kitchen_id = :'k2'::uuid),
+  'inspector access is logged once per visit and visible to the operator');
+select pg_temp.check_fails($$select * from public.inspector_kitchens()$$, 'operators cannot use the inspector console');
+select pg_temp.check_fails($$select public.audit_mark_anchored(gen_random_uuid(), 1, repeat('a', 64), 1, now())$$,
+  'signed-in users cannot write anchoring receipts');
+reset role;
+set request.jwt.claim.sub = '';
+
+select pg_temp.check_fails(format('update public.inspections set grade = %L where id = %L', 'A', :'inspection_id'),
+  'an inspection cannot be changed, even by the database owner');
+select pg_temp.check_fails(format('delete from public.inspections where id = %L', :'inspection_id'),
+  'an inspection cannot be deleted');
+select pg_temp.check(
+  (select ok from public.audit_chain_status(:'k2'::uuid)) and exists (
+     select 1 from public.audit_records where kitchen_id = :'k2'::uuid and event_type = 'phi_inspection_recorded'
+        and event_payload ->> 'inspection_id' = :'inspection_id'),
+  'the inspection is written into the kitchen''s hash chain');
+
+-- Anchoring service (service role)
+set role service_role;
+select head_seq as k2_head, pending_count as k2_pending from public.audit_anchor_candidates() where kitchen_id = :'k2'::uuid \gset
+select pg_temp.check(:k2_head = (select max(chain_seq) from public.audit_records where kitchen_id = :'k2'::uuid),
+  'the anchoring candidate is the newest record of the kitchen');
+select pg_temp.check_fails(format('select public.audit_mark_anchored(%L, %s, %L, 3, now())', :'k2', :k2_head, 'not-a-tx-id'),
+  'a malformed Fabric receipt is refused');
+select pg_temp.check(
+  public.audit_mark_anchored(:'k2'::uuid, :k2_head, repeat('ab', 32), 7, now()) = :k2_pending,
+  'every pending record up to the checkpoint gets the Fabric receipt');
+select pg_temp.check(not exists (select 1 from public.audit_anchor_candidates() where kitchen_id = :'k2'::uuid),
+  'an anchored kitchen is no longer a candidate');
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '88888888-8888-8888-8888-888888888888';
+select pg_temp.check(
+  (select (v ->> 'chain_ok')::boolean and (v ->> 'pending')::int = 0 and jsonb_array_length(v -> 'hashes') = 1
+     from public.inspector_verify_chain(:'k2'::uuid, array[1::bigint]) v),
+  'the inspector''s verification reports an intact, anchored chain');
+reset role;
+set request.jwt.claim.sub = '';
+
+-- Tampering below the database rules (e.g. with the database password) is detected.
+select event_payload::text as original_payload from public.audit_records where kitchen_id = :'k2'::uuid and chain_seq = 1 \gset
+alter table public.audit_records disable trigger audit_records_protect_trg;
+update public.audit_records set event_payload = event_payload || '{"severity": "low"}' where kitchen_id = :'k2'::uuid and chain_seq = 1;
+select pg_temp.check((select not ok and first_bad_seq = 1 from public.audit_chain_status(:'k2'::uuid)),
+  'an edited audit record is detected by the chain check');
+update public.audit_records set event_payload = :'original_payload'::jsonb where kitchen_id = :'k2'::uuid and chain_seq = 1;
+alter table public.audit_records enable trigger audit_records_protect_trg;
+select pg_temp.check((select ok from public.audit_chain_status(:'k2'::uuid)), 'the restored chain verifies again');
 
 \echo 'ALL DATABASE ASSERTIONS PASSED'

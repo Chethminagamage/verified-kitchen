@@ -33,6 +33,10 @@ void main() {
       expect(k.bannerPath, 'k1/banner-1.jpg');
       expect(Kitchen.fromJson(row('K')).bannerPath, isNull);
 
+      expect(Kitchen.fromJson({...row('K'), 'licence_number': 'PHI/KDY/2025-0147'}).licenceNumber, 'PHI/KDY/2025-0147');
+      expect(Kitchen.fromJson({...row('K'), 'licence_number': '  '}).licenceNumber, isNull);
+      expect(Kitchen.fromJson(row('K')).licenceNumber, isNull);
+
       final item = MenuItem.fromJson({
         'id': 'd1',
         'name': 'Egg kottu',

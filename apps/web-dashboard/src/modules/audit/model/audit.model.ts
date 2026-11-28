@@ -37,13 +37,35 @@ export interface AuditPage {
   counts: Record<AuditStatus, number> & { total: number };
   records: AuditRecordView[];
   chain: ChainCheck;
+  inspector: InspectorActivity;
 }
+
+/** Public Health Inspector activity on this kitchen (read-only for the operator). */
+export interface InspectorActivity {
+  inspections: {
+    id: string;
+    inspectedOn: string;
+    grade: string;
+    score: number;
+    inspectorName: string;
+    actionsRequired: string | null;
+    followUpOn: string | null;
+  }[];
+  access: { id: number; inspectorName: string; action: string; createdAt: string }[];
+}
+
+export const INSPECTOR_ACTION_LABELS: Record<string, string> = {
+  "kitchen.viewed": "viewed the kitchen's records",
+  "chain.verified": "verified the audit trail on the blockchain",
+  "inspection.recorded": "recorded an inspection",
+};
 
 export const RECORDS_SHOWN = 50;
 
 const EVENT_LABELS: Record<string, string> = {
   violation_created: "Violation raised",
   violation_status_changed: "Violation status changed",
+  phi_inspection_recorded: "Health inspection recorded",
 };
 
 function record(value: Json): Record<string, Json | undefined> {
@@ -76,6 +98,12 @@ export function describeEvent(eventType: string, payload: Json, currentUserId: s
     const by = str(p.changed_by);
     const actor = by === null ? "by the system" : by === currentUserId ? "by you" : "by an operator";
     return `${from} → ${to} ${actor}`;
+  }
+
+  if (eventType === "phi_inspection_recorded") {
+    const grade = str(p.grade) ?? "?";
+    const score = typeof p.score === "number" ? ` · ${p.score}/100` : "";
+    return `Grade ${grade}${score} by ${str(p.inspector_name) ?? "a Public Health Inspector"}`;
   }
 
   return "";

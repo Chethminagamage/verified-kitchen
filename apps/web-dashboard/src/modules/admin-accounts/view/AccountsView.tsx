@@ -6,7 +6,7 @@ import ConfirmAction from "@/modules/admin/view/components/ConfirmAction";
 import { EmptyState, PageHeader, Pill } from "@/modules/admin/view/components/ui";
 import { formatDateTime } from "@/shared/utils/time";
 
-import { issueLinkAction, setDisabledAction } from "../controller/accounts.actions";
+import { cancelInvitationAction, issueLinkAction, resendInvitationAction, setDisabledAction } from "../controller/accounts.actions";
 import { displayName, STAFF_ROLE_LABELS, type StaffAccount } from "../model/accounts.model";
 
 import ChangeRoleForm from "./components/ChangeRoleForm";
@@ -77,7 +77,7 @@ function AccountRow({ account: a, isSelf }: { account: StaffAccount; isSelf: boo
                   a.kitchens.map((k, i) => (
                     <span key={k.id}>
                       {i > 0 && ", "}
-                      <Link href={`/admin/kitchens/${k.id}`} className="text-emerald-700 hover:underline">{k.name}</Link>
+                      <Link href={`/admin/kitchens/${k.id}`} className="text-accent-700 hover:underline">{k.name}</Link>
                     </span>
                   ))
                 )}
@@ -115,8 +115,29 @@ function AccountRow({ account: a, isSelf }: { account: StaffAccount; isSelf: boo
               />
             </div>
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Access</p>
-              {a.status === "disabled" ? (
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {a.status === "invited" ? "Invitation" : "Access"}
+              </p>
+              {a.status === "invited" ? (
+                <div className="flex flex-wrap gap-2">
+                  <ConfirmAction
+                    action={resendInvitationAction}
+                    fields={{ user_id: a.userId }}
+                    label="Resend email"
+                    tone="outline"
+                    pendingText="Sending..."
+                  />
+                  <ConfirmAction
+                    action={cancelInvitationAction}
+                    fields={{ user_id: a.userId }}
+                    label="Cancel invitation"
+                    confirm="The invitation link stops working and the account is removed."
+                    confirmLabel="Cancel invitation"
+                    tone="outline-danger"
+                    pendingText="Cancelling..."
+                  />
+                </div>
+              ) : a.status === "disabled" ? (
                 <ConfirmAction
                   action={setDisabledAction}
                   fields={{ user_id: a.userId, disabled: "false" }}

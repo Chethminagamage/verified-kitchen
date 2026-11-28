@@ -15,8 +15,7 @@ export const DEFAULT_CATEGORY = "Menu";
 export const DEFAULT_EMOJI = "🍽️";
 
 // ---------------------------------------------------------------- photos
-/** Public Storage bucket for banners and dish photos. */
-export const MEDIA_BUCKET = "kitchen-media";
+export { MEDIA_BUCKET, mediaUrl } from "@/shared/utils/media";
 /** Dish photos are stored square; banners wide. Resized in the browser before upload
  *  (Supabase's on-the-fly image resizing is a paid feature). */
 export const DISH_PHOTO_SIZE = { width: 800, height: 800 } as const;
@@ -219,13 +218,6 @@ export function groupByCategory(dishes: readonly MenuDish[]): MenuCategory[] {
 }
 
 // ---------------------------------------------------------------- storage paths
-/** Public URL of a file in the media bucket (the database stores only the path). */
-export function mediaUrl(supabaseUrl: string, path: string | null): string | null {
-  if (!path) return null;
-  const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${MEDIA_BUCKET}/${encoded}`;
-}
-
 /** Every upload gets a new name (time stamp), so a replaced photo is never served stale. */
 export function dishPhotoPath(kitchenId: string, dishId: string, stamp: number): string {
   return `${kitchenId}/dishes/${dishId}-${stamp}.jpg`;

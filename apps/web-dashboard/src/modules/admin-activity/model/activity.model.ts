@@ -18,6 +18,8 @@ const LABELS: Record<string, string> = {
   "account.enabled": "Enabled",
   "account.setup_link_issued": "Created a set-up link for",
   "account.reset_link_issued": "Created a password link for",
+  "account.invitation_emailed": "Emailed an invitation to",
+  "account.invitation_cancelled": "Cancelled the invitation of",
   "account.login_ban_failed": "Could not block the login of",
   "account.bootstrap_admin": "Created the first administrator:",
 };

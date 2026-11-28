@@ -9,6 +9,10 @@ export type LinkResult =
   | { ok: true; userId: string; tokenHash: string }
   | { ok: false; reason: "exists" | "failed"; message: string };
 
+export type InviteEmailResult =
+  | { ok: true; userId: string }
+  | { ok: false; reason: "exists" | "emailFailed"; message: string };
+
 /**
  * Staff accounts. Roles, kitchen access and disabling go through the
  * database's admin functions with the administrator's own session; only the
@@ -46,7 +50,7 @@ export class AccountsRepository {
 
   async noteEvent(
     userId: string,
-    action: "account.setup_link_issued" | "account.reset_link_issued" | "account.login_ban_failed"
+    action: "account.setup_link_issued" | "account.reset_link_issued" | "account.login_ban_failed" | "account.invitation_emailed"
   ): Promise<void> {
     const supabase = await createClient();
     const { error } = await supabase.rpc("admin_note_account_event", { p_user: userId, p_action: action });
@@ -54,6 +58,38 @@ export class AccountsRepository {
   }
 
   // -- Supabase Auth (secret key) ------------------------------------------
+
+  /**
+   * Creates the login and has Supabase email the invitation (the "Invite user"
+   * email template links to /account/setup). Calling it again for an account
+   * that never accepted re-sends the email. `emailFailed` means the account may
+   * exist but the email did not go out (sending limit, or no email sender set up).
+   */
+  async inviteByEmail(email: string, fullName: string | null, redirectTo: string): Promise<InviteEmailResult> {
+    const { data, error } = await createAuthAdmin().inviteUserByEmail(email, {
+      redirectTo,
+      ...(fullName ? { data: { full_name: fullName } } : {}),
+    });
+    if (!error && data.user) return { ok: true, userId: data.user.id };
+    if (error?.code === "email_exists" || (error?.status === 422 && /already/i.test(error.message))) {
+      return { ok: false, reason: "exists", message: "An account with this email address already exists." };
+    }
+    console.error("[admin] invitation email failed:", error?.code, error?.status);
+    return { ok: false, reason: "emailFailed", message: "The invitation email could not be sent." };
+  }
+
+  /** Removes the login of an invitation that was cancelled (after admin_cancel_invitation checked and logged it). */
+  async cancelInvitation(userId: string): Promise<WriteResult> {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("admin_cancel_invitation", { p_user: userId });
+    if (error) return { ok: false, message: "Only an invitation that was never accepted can be cancelled." };
+    const { error: deleteError } = await createAuthAdmin().deleteUser(userId);
+    if (deleteError) {
+      console.error("[admin] could not remove cancelled invitation", userId, deleteError.message);
+      return { ok: false, message: "The invitation could not be removed. Please try again." };
+    }
+    return { ok: true, value: undefined };
+  }
 
   /** Creates the login (no email is sent) and returns a one-time set-up token. */
   async createInvitation(email: string, fullName: string): Promise<LinkResult> {

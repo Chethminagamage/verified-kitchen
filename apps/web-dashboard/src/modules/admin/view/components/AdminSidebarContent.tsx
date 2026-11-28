@@ -11,9 +11,9 @@ export default function AdminSidebarContent({ onNavigate }: { onNavigate?: () =>
   const pathname = usePathname();
   return (
     <>
-      <div className="flex h-20 shrink-0 flex-col justify-center gap-1 border-b border-slate-800 px-6">
+      <div className="flex h-20 shrink-0 flex-col justify-center gap-1 border-b border-zinc-800 px-6">
         <BrandLogo tone="dark" compact height={34} />
-        <p className="text-xs text-slate-400">Admin Console</p>
+        <p className="text-xs font-medium text-accent-300">Admin Console</p>
       </div>
 
       <nav aria-label="Admin" className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
@@ -27,7 +27,7 @@ export default function AdminSidebarContent({ onNavigate }: { onNavigate?: () =>
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                active ? "bg-emerald-500/15 text-emerald-400" : "text-slate-400 hover:bg-slate-900 hover:text-white"
+                active ? "bg-accent-400/15 text-accent-300" : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
               }`}
             >
               <Icon className="h-5 w-5" />
@@ -37,7 +37,7 @@ export default function AdminSidebarContent({ onNavigate }: { onNavigate?: () =>
         })}
       </nav>
 
-      <p className="border-t border-slate-800 px-6 py-4 text-xs leading-5 text-slate-500">
+      <p className="border-t border-zinc-800 px-6 py-4 text-xs leading-5 text-zinc-500">
         Changes here are recorded in the activity log.
       </p>
     </>

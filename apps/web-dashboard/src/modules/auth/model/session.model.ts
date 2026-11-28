@@ -38,7 +38,12 @@ export function isStaffRole(role: UserRole): boolean {
   return role === "admin" || role === "operator" || role === "phi";
 }
 
-/** Roles that work in a kitchen (the kitchen console). Admins use /admin. */
+/** Roles that work in a kitchen (the kitchen console). Admins use /admin, inspectors /inspector. */
 export function isKitchenRole(role: UserRole): boolean {
-  return role === "operator" || role === "phi";
+  return role === "operator";
+}
+
+/** Public Health Inspectors use the inspector console (/inspector). */
+export function isInspectorRole(role: UserRole): boolean {
+  return role === "phi";
 }
