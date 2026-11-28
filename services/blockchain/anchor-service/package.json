@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node src/index.js",
     "once": "node src/index.js --once",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "ledger-check": "node scripts/ledger-check.js",
     "show-ledger": "node scripts/show-ledger.js"
   },
