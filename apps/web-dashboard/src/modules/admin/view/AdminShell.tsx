@@ -9,8 +9,9 @@ import AdminSidebarContent from "./components/AdminSidebarContent";
 
 export default function AdminShell({ session, children }: { session: OperatorSession; children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-slate-50">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-800 bg-slate-950 lg:flex lg:flex-col">
+    // data-console switches the accent colour to amber for everything inside.
+    <div data-console="admin" className="min-h-screen bg-zinc-50">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-zinc-800 bg-zinc-900 lg:flex lg:flex-col">
         <AdminSidebarContent />
       </aside>
 
@@ -20,7 +21,12 @@ export default function AdminShell({ session, children }: { session: OperatorSes
             <AdminMobileNav />
             <div className="min-w-0">
               <p className="truncate text-sm text-slate-500">Verified Kitchen platform</p>
-              <h1 className="truncate text-lg font-semibold text-slate-900">Administration</h1>
+              <h1 className="flex items-center gap-2 truncate text-lg font-semibold text-slate-900">
+                Administration
+                <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-accent-800 ring-1 ring-accent-200">
+                  ADMIN
+                </span>
+              </h1>
             </div>
           </div>
 

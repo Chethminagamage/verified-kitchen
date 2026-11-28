@@ -28,6 +28,24 @@ export async function issueLinkAction(_previous: ActionState, formData: FormData
   return accounts.issueLink(userId);
 }
 
+/** Email a pending invitation again (field: user_id). */
+export async function resendInvitationAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  if (!(await getAdminSession())) return SESSION_ENDED;
+  const userId = field(formData, "user_id");
+  if (!isUuid(userId)) return { ok: false, message: "Unknown account." };
+  return accounts.resendInvitation(userId);
+}
+
+/** Withdraw an invitation that was never accepted (field: user_id). */
+export async function cancelInvitationAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  if (!(await getAdminSession())) return SESSION_ENDED;
+  const userId = field(formData, "user_id");
+  if (!isUuid(userId)) return { ok: false, message: "Unknown account." };
+  const result = await accounts.cancelInvitation(userId);
+  if (result?.ok) refresh();
+  return result;
+}
+
 /** Change a staff member's role (fields: user_id, role). */
 export async function changeRoleAction(_previous: ActionState, formData: FormData): Promise<ActionState> {
   if (!(await getAdminSession())) return SESSION_ENDED;

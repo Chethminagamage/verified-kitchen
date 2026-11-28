@@ -121,6 +121,14 @@ export function parseInviteForm(formData: FormData): Parsed<InviteInput> {
 }
 
 /** The set-up page a link opens (see auth/model/setup.model.ts). */
+/** How long invitation and set-up links work (Supabase: Authentication -> Email -> link expiry, 86400 s). */
+export const INVITE_LINK_LIFETIME = "24 hours";
+
+/** Where an emailed invitation lands (the "Invite user" email template adds the one-time token). */
+export function setupPageUrl(origin: string): string {
+  return new URL("/account/setup", origin).toString();
+}
+
 export function setupLinkUrl(origin: string, tokenHash: string, type: "invite" | "recovery"): string {
   const url = new URL("/account/setup", origin);
   url.searchParams.set("token_hash", tokenHash);

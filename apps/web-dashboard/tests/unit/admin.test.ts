@@ -47,10 +47,11 @@ describe("admin site routing and sessions", () => {
     expect(isAdminPath("/dashboard")).toBe(false);
     expect(expiredSessionRedirect("/admin/accounts")).toBe("/admin/login?error=expired");
     expect(expiredSessionRedirect("/dashboard/orders")).toBe("/login?error=expired");
+    expect(expiredSessionRedirect("/inspector/kitchens/x")).toBe("/inspector/login?error=expired");
   });
 
   it("lets the sign-in pages and the set-up link page render without a session", () => {
-    expect(["/login", "/admin/login", "/account/setup"].every(isSignInPage)).toBe(true);
+    expect(["/login", "/admin/login", "/inspector/login", "/account/setup"].every(isSignInPage)).toBe(true);
     expect(isSignInPage("/admin")).toBe(false);
     expect(isSignInPage("/login-help")).toBe(false);
   });
@@ -65,7 +66,7 @@ describe("admin site routing and sessions", () => {
 
   it("keeps administrators and customers out of the kitchen console", () => {
     expect(isKitchenRole("operator")).toBe(true);
-    expect(isKitchenRole("phi")).toBe(true);
+    expect(isKitchenRole("phi")).toBe(false); // inspectors use /inspector
     expect(isKitchenRole("admin")).toBe(false);
     expect(isKitchenRole("customer")).toBe(false);
     expect(loginMessage("admin")).toMatch(/\/admin\/login/);
@@ -137,6 +138,18 @@ describe("kitchen listing form", () => {
     }
   });
 
+  it("reads the licence and contact number like the database checks them", () => {
+    const parsed = parseListingForm(form({ ...valid, licence_number: "phi/kdy/2025-0147", contact_phone: "081  222 3344" }));
+    expect(parsed.ok && parsed.value).toMatchObject({ licenceNumber: "PHI/KDY/2025-0147", contactPhone: "081 222 3344" });
+
+    const optional = parseListingForm(form(valid));
+    expect(optional.ok && optional.value).toMatchObject({ licenceNumber: "", contactPhone: "" });
+
+    const bad = parseListingForm(form({ ...valid, licence_number: "#1", contact_phone: "call me" }));
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(Object.keys(bad.fieldErrors).sort()).toEqual(["contact_phone", "licence_number"]);
+  });
+
   it("describes opening hours like the app does", () => {
     expect(formatHours("08:00:00", "22:00:00")).toBe("08:00–22:00");
     expect(formatHours("00:00", "00:00")).toBe("Open 24 hours");
@@ -194,6 +207,8 @@ describe("AccountsService", () => {
   function repo(overrides: Partial<Record<keyof AccountsRepository, unknown>> = {}) {
     const calls: string[] = [];
     const base = {
+      inviteByEmail: vi.fn(async () => ({ ok: true, userId: USER })),
+      cancelInvitation: vi.fn(async () => ({ ok: true, value: undefined })),
       createInvitation: vi.fn(async () => ({ ok: true, userId: USER, tokenHash: "t".repeat(56) })),
       onboard: vi.fn(async () => ({ ok: true, value: undefined })),
       deleteLogin: vi.fn(async () => calls.push("deleteLogin")),
@@ -208,10 +223,26 @@ describe("AccountsService", () => {
   }
   const input = { email: "ops@kitchen.lk", fullName: "Nimal", role: "operator" as const, kitchenId: KITCHEN };
 
-  it("invites: login, role and kitchen, then a one-time link to this site", async () => {
-    const { repository, base } = repo();
+  it("invites: login, role and kitchen, and the invitation is emailed (landing on this site)", async () => {
+    const { repository, base, calls } = repo();
+    const result = await new AccountsService(repository, () => "https://vk.example").invite(input);
+    expect(result).toEqual({
+      ok: true,
+      message: "Invitation emailed to ops@kitchen.lk. The link in it works once, for 24 hours.",
+    });
+    expect(base.inviteByEmail).toHaveBeenCalledWith("ops@kitchen.lk", "Nimal", "https://vk.example/account/setup");
+    expect(base.onboard).toHaveBeenCalledWith(USER, "operator", KITCHEN);
+    expect(base.createInvitation).not.toHaveBeenCalled();
+    expect(calls).toContain("account.invitation_emailed");
+  });
+
+  it("if the email cannot be sent, the invitation still works with a link to share", async () => {
+    const { repository, base } = repo({
+      inviteByEmail: vi.fn(async () => ({ ok: false, reason: "emailFailed", message: "The invitation email could not be sent." })),
+    });
     const result = await new AccountsService(repository, () => "https://vk.example").invite(input);
     expect(result?.ok).toBe(true);
+    expect(result?.message).toMatch(/email could not be sent/);
     expect(result?.link?.url).toBe(`https://vk.example/account/setup?token_hash=${"t".repeat(56)}&type=invite`);
     expect(base.onboard).toHaveBeenCalledWith(USER, "operator", KITCHEN);
   });
@@ -225,7 +256,7 @@ describe("AccountsService", () => {
 
   it("does not reuse an existing account (e.g. a customer's)", async () => {
     const { repository, base } = repo({
-      createInvitation: vi.fn(async () => ({ ok: false, reason: "exists", message: "An account with this email address already exists." })),
+      inviteByEmail: vi.fn(async () => ({ ok: false, reason: "exists", message: "An account with this email address already exists." })),
     });
     const result = await new AccountsService(repository, () => "https://vk.example").invite(input);
     expect(result?.ok).toBe(false);
@@ -241,6 +272,27 @@ describe("AccountsService", () => {
     }).invite(input);
     expect(result).toEqual({ ok: false, message: "SITE_URL is not set." });
     expect(base.createInvitation).not.toHaveBeenCalled();
+    expect(base.inviteByEmail).not.toHaveBeenCalled();
+  });
+
+  const pending = (status: "invited" | "active"): AccountRow => ({
+    user_id: USER, email: "ops@kitchen.lk", full_name: "Nimal", role: "operator", disabled_at: null,
+    invited_at: "x", email_confirmed_at: status === "active" ? "x" : null, last_sign_in_at: status === "active" ? "x" : null,
+    created_at: "x", kitchens: [],
+  });
+
+  it("resends and cancels only invitations that were never accepted", async () => {
+    const { repository, base } = repo({ list: vi.fn(async () => [pending("invited")]) });
+    const service = new AccountsService(repository, () => "https://vk.example");
+    expect(await service.resendInvitation(USER)).toEqual({ ok: true, message: "Invitation emailed again to ops@kitchen.lk." });
+    expect(await service.cancelInvitation(USER)).toEqual({ ok: true, message: "The invitation for ops@kitchen.lk was cancelled." });
+    expect(base.cancelInvitation).toHaveBeenCalledWith(USER);
+
+    const active = repo({ list: vi.fn(async () => [pending("active")]) });
+    const activeService = new AccountsService(active.repository, () => "https://vk.example");
+    expect((await activeService.cancelInvitation(USER))?.ok).toBe(false);
+    expect((await activeService.resendInvitation(USER))?.ok).toBe(false);
+    expect(active.base.cancelInvitation).not.toHaveBeenCalled();
   });
 
   it("issues reset links only for enabled staff and logs them", async () => {

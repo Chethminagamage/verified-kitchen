@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  */
 
 const INPUT =
-  "w-full rounded-xl border bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50";
+  "w-full rounded-xl border bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/20 disabled:bg-slate-50";
 
 export function inputClass(error?: string, extra = "h-11") {
   return `${INPUT} ${extra} ${error ? "border-red-300" : "border-slate-200"}`;

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/infrastructure/supabase/server";
 
 import { loginMessage } from "@/modules/auth/model/auth.model";
+import { signInNotice } from "@/modules/auth/model/password-reset.model";
 import LoginView from "@/modules/auth/view/LoginView";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 interface LoginPageProps {
   searchParams: Promise<{
     error?: string | string[];
+    notice?: string | string[];
   }>;
 }
 
@@ -34,6 +36,7 @@ export default async function LoginPage({
   return (
     <LoginView
       error={loginMessage(params.error)}
+      notice={signInNotice(params.notice)}
     />
   );
 }

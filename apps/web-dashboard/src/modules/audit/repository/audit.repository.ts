@@ -1,7 +1,7 @@
 import { createClient } from "@/infrastructure/supabase/server";
 import type { Json } from "@/shared/types/database.types";
 
-import { RECORDS_SHOWN, type AuditStatus } from "../model/audit.model";
+import { RECORDS_SHOWN, type AuditStatus, type InspectorActivity } from "../model/audit.model";
 
 export interface AuditRow {
   id: number;
@@ -22,6 +22,40 @@ function fail(what: string, message: string): never {
 }
 
 export class AuditRepository {
+  /** Inspections of the kitchen and which inspectors opened its records (Row Level Security: own kitchen). */
+  async inspectorActivity(kitchenId: string): Promise<InspectorActivity> {
+    const supabase = await createClient();
+    const [inspections, access] = await Promise.all([
+      supabase
+        .from("inspections")
+        .select("id, inspected_on, grade, score, inspector_name, actions_required, follow_up_on")
+        .eq("kitchen_id", kitchenId)
+        .order("inspected_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(5),
+      supabase
+        .from("inspector_access_log")
+        .select("id, inspector_name, action, created_at")
+        .eq("kitchen_id", kitchenId)
+        .order("created_at", { ascending: false })
+        .limit(10),
+    ]);
+    if (inspections.error) fail("inspections", inspections.error.message);
+    if (access.error) fail("inspector access", access.error.message);
+    return {
+      inspections: inspections.data.map((i) => ({
+        id: i.id,
+        inspectedOn: i.inspected_on,
+        grade: i.grade,
+        score: i.score,
+        inspectorName: i.inspector_name,
+        actionsRequired: i.actions_required,
+        followUpOn: i.follow_up_on,
+      })),
+      access: access.data.map((a) => ({ id: a.id, inspectorName: a.inspector_name, action: a.action, createdAt: a.created_at })),
+    };
+  }
+
   async latest(kitchenId: string): Promise<AuditRow[]> {
     const supabase = await createClient();
     const { data, error } = await supabase

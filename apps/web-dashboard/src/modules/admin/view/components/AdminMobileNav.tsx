@@ -47,20 +47,20 @@ export default function AdminMobileNav() {
 
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div aria-hidden onClick={close} className="absolute inset-0 bg-slate-950/60" />
+          <div aria-hidden onClick={close} className="absolute inset-0 bg-zinc-950/60" />
           <div
             ref={drawer}
             id="admin-mobile-navigation"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-slate-950 shadow-xl"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-zinc-900 shadow-xl"
           >
             <button
               type="button"
               onClick={close}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-6 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-900 hover:text-white"
+              className="absolute right-3 top-6 flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"
             >
               <X className="h-5 w-5" />
             </button>

@@ -155,6 +155,24 @@ class _KitchenContent extends ConsumerWidget {
             ],
             error: (_, _) => [SliverToBoxAdapter(child: ErrorState(onRetry: () => ref.invalidate(menuProvider(k.id))))],
           ),
+          if (k.licenceNumber != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                child: Row(
+                  children: [
+                    Icon(Icons.verified_user_outlined, size: 16, color: context.colors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Food business licence: ${k.licenceNumber}',
+                        style: t.bodySmall?.copyWith(color: context.colors.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       ),

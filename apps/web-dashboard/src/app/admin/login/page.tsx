@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { getAdminSession } from "@/modules/admin/controller/admin.query";
 import { adminLoginMessage } from "@/modules/auth/model/auth.model";
+import { signInNotice } from "@/modules/auth/model/password-reset.model";
 import AdminLoginView from "@/modules/auth/view/AdminLoginView";
 
 export const metadata: Metadata = {
@@ -13,6 +14,6 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
   if (await getAdminSession()) {
     redirect("/admin");
   }
-  const { error } = await searchParams;
-  return <AdminLoginView error={adminLoginMessage(error)} />;
+  const { error, notice } = await searchParams;
+  return <AdminLoginView error={adminLoginMessage(error)} notice={signInNotice(notice)} />;
 }

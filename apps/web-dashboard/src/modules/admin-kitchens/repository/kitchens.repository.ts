@@ -20,6 +20,10 @@ export interface KitchenRow {
   is_public: boolean;
   published_at: string | null;
   created_at: string;
+  banner_path: string | null;
+  is_sample: boolean;
+  contact_phone: string | null;
+  licence_number: string | null;
 }
 
 export interface DeviceRow {
@@ -54,7 +58,7 @@ export interface AuditRow {
 
 const KITCHEN_COLUMNS =
   "id, code, name, location, timezone, cuisine, description, emoji, delivery_fee_lkr, prep_minutes, " +
-  "opens_at, closes_at, is_public, published_at, created_at";
+  "opens_at, closes_at, is_public, published_at, created_at, banner_path, is_sample, contact_phone, licence_number";
 
 function fail(what: string, message: string): never {
   throw new Error(`Could not load ${what}: ${message}`);
@@ -72,6 +76,8 @@ function listingArgs(l: KitchenListing) {
     p_prep_minutes: l.prepMinutes,
     p_opens_at: l.opensAt,
     p_closes_at: l.closesAt,
+    p_contact_phone: l.contactPhone || null,
+    p_licence_number: l.licenceNumber || null,
   };
 }
 

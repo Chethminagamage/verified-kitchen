@@ -3,9 +3,9 @@
 
 Reads two spreadsheets and a photo folder next to this file:
 
-  kitchens.csv   one row per demo kitchen (codes must start with "demo-")
-  menu.csv       one row per dish (any existing kitchen code, e.g. demo-kottu or kitchen-001)
-  images/        photos named as in the spreadsheets, e.g. images/dishes/demo-kottu/egg-kottu.jpg
+  kitchens.csv   one row per sample kitchen (created as a sample; real kitchens are refused)
+  menu.csv       one row per dish (any existing kitchen code, e.g. kitchen-001)
+  images/        photos named as in the spreadsheets, e.g. images/dishes/kitchen-004/egg-kottu.jpg
 
 What it does, safely and repeatably:
   * Validates everything first and stops on any mistake (nothing half-written).
@@ -119,8 +119,8 @@ def read_kitchens(problems: Problems) -> list[KitchenRow]:
     for i, r in enumerate(_read_csv(HERE / "kitchens.csv"), start=2):
         where = f"kitchens.csv line {i}"
         code = r.get("code", "")
-        if not code.startswith("demo-"):
-            problems.add(where, f"code '{code}' must start with 'demo-' (real kitchens are managed in the consoles)")
+        if not code:
+            problems.add(where, "'code' is empty")
         if code in seen:
             problems.add(where, f"code '{code}' appears twice")
         seen.add(code)
@@ -317,8 +317,13 @@ def run(apply: bool) -> int:
     codes = sorted({k.code for k in kitchens} | {d.kitchen_code for d in dishes})
     existing = {
         k["code"]: k
-        for k in db.select("kitchens", f"select=id,code,name,banner_path&code=in.({','.join(codes)})")
+        for k in db.select("kitchens", f"select=id,code,name,banner_path,is_sample&code=in.({','.join(codes)})")
     }
+    # The listing of a real kitchen belongs to its operator: never overwrite it here.
+    real = sorted(k.code for k in kitchens if k.code in existing and not existing[k.code]["is_sample"])
+    if real:
+        print(f"kitchens.csv lists real kitchens ({', '.join(real)}): their listings are managed in the consoles.")
+        return 1
     unknown = sorted({d.kitchen_code for d in dishes} - {k.code for k in kitchens} - set(existing))
     if unknown:
         print(f"menu.csv uses kitchen codes that do not exist: {', '.join(unknown)}")
@@ -363,7 +368,7 @@ def run(apply: bool) -> int:
         if not apply:
             continue
 
-        # 1. The kitchen listing (demo kitchens only; real listings are never touched here).
+        # 1. The kitchen listing (sample kitchens only; real listings are never touched here).
         if row:
             values = {
                 "name": row.name,
@@ -379,7 +384,9 @@ def run(apply: bool) -> int:
             if current:
                 db.update("kitchens", f"id=eq.{current['id']}", values)
             else:
-                current = db.insert("kitchens", [{"code": code, "is_public": True, "published_at": now, **values}])[0]
+                current = db.insert(
+                    "kitchens", [{"code": code, "is_public": True, "is_sample": True, "published_at": now, **values}]
+                )[0]
                 current["banner_path"] = None
         kitchen_id = current["id"]
 

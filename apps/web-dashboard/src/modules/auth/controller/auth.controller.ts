@@ -41,6 +41,11 @@ export async function loginAction(
   // The kitchen console is for kitchen staff only: customers use the mobile
   // app and administrators the admin site.
   const session = await new SessionRepository().getSession();
+  // Inspectors who sign in here are taken to their own console.
+  if (session && !session.disabled && session.role === "phi") {
+    revalidatePath("/", "layout");
+    redirect("/inspector");
+  }
   if (session && (session.disabled || !isKitchenRole(session.role))) {
     await authService.logout();
     redirect(

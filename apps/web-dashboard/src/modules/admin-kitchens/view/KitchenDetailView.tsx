@@ -3,6 +3,7 @@ import { ArrowLeft, PartyPopper } from "lucide-react";
 
 import { PLATFORM_TIMEZONE } from "@/modules/admin/model/admin.model";
 import ConfirmAction from "@/modules/admin/view/components/ConfirmAction";
+import KitchenAvatar from "@/modules/admin/view/components/KitchenAvatar";
 import { Card, PageHeader, Pill } from "@/modules/admin/view/components/ui";
 import ActivityList from "@/modules/admin-activity/view/ActivityList";
 import { formatDateTime } from "@/shared/utils/time";
@@ -37,9 +38,10 @@ export default function KitchenDetailView({
 
       <PageHeader
         eyebrow={`Kitchen · ${kitchen.code}`}
-        title={`${l.emoji ? `${l.emoji} ` : ""}${l.name}`}
+        title={l.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
+            <KitchenAvatar name={l.name} bannerUrl={kitchen.bannerUrl} size={28} />
             {kitchen.isPublic ? <Pill tone="green">Live in the app</Pill> : <Pill tone="slate">Hidden from the app</Pill>}
             <RatingPill rating={kitchen.rating} />
             <span>
@@ -96,9 +98,12 @@ export default function KitchenDetailView({
             <KitchenForm kitchenId={kitchen.id} initial={l} timeZones={timeZones} live={kitchen.isPublic} />
           </Card>
           <Card title="Menu">
-            <p className="text-sm leading-6 text-slate-500">
-              Menu editing is coming to the admin site soon. Until then, the platform team adds menu items on
-              request.
+            <p className="text-sm leading-6 text-slate-600">
+              {kitchen.readiness.find((r) => r.item === "menu")?.detail ?? "No menu yet."}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              The kitchen&apos;s operator manages the menu, dish photos and banner on the Menu page of the kitchen
+              console.
             </p>
           </Card>
           <Card title="Recent activity">

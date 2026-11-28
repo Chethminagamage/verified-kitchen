@@ -49,7 +49,7 @@ export default function ReportsView({ reports, filter }: { reports: CustomerRepo
                   </span>
                   <div>
                     <p className="font-medium text-slate-900">
-                      <Link href={`/admin/kitchens/${r.kitchenId}`} className="hover:text-emerald-700">{r.kitchenName}</Link>
+                      <Link href={`/admin/kitchens/${r.kitchenId}`} className="hover:text-accent-700">{r.kitchenName}</Link>
                       <span className="ml-2 font-mono text-xs font-normal text-slate-400">{r.orderReference}</span>
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">

@@ -58,17 +58,34 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
+/** The inspector console lives under /inspector (its own sign-in page and layout). */
+export function isInspectorPath(pathname: string): boolean {
+  return pathname === "/inspector" || pathname.startsWith("/inspector/");
+}
+
 /**
- * Pages reachable without a valid session: the two sign-in pages and the
- * account set-up page opened from an invitation or reset link.
+ * Pages reachable without a valid session: the two sign-in pages, the
+ * account set-up page opened from an invitation or reset link, and the
+ * forgot-password pages.
  */
 export function isSignInPage(pathname: string): boolean {
-  return pathname === "/login" || pathname === "/admin/login" || pathname === "/account/setup";
+  return (
+    pathname === "/login" ||
+    pathname === "/admin/login" ||
+    pathname === "/inspector/login" ||
+    pathname === "/account/setup" ||
+    // Forgot password: ask for a link, land from it, choose a new password.
+    pathname === "/account/forgot" ||
+    pathname === "/account/reset" ||
+    pathname === "/account/reset/callback"
+  );
 }
 
 /** Where an ended session is sent to sign in again. */
 export function expiredSessionRedirect(pathname: string): string {
-  return isAdminPath(pathname) ? "/admin/login?error=expired" : "/login?error=expired";
+  if (isAdminPath(pathname)) return "/admin/login?error=expired";
+  if (isInspectorPath(pathname)) return "/inspector/login?error=expired";
+  return "/login?error=expired";
 }
 
 // ---------------------------------------------------------------------
@@ -104,5 +121,21 @@ export function adminLoginMessage(code: string | string[] | undefined): string |
   const value = Array.isArray(code) ? code[0] : code;
   return value && Object.hasOwn(ADMIN_LOGIN_MESSAGES, value)
     ? ADMIN_LOGIN_MESSAGES[value as keyof typeof ADMIN_LOGIN_MESSAGES]
+    : undefined;
+}
+
+// Messages of the inspector sign-in page (/inspector/login), same code-only scheme.
+export const INSPECTOR_LOGIN_MESSAGES = {
+  invalid: "Invalid email or password.",
+  expired: "Your session has ended. Please sign in again.",
+  unavailable: "Sign-in is temporarily unavailable. Please try again in a moment.",
+  not_inspector: "This account is not a Public Health Inspector account.",
+  disabled: "This account has been disabled. Contact your Verified Kitchen administrator.",
+} as const;
+
+export function inspectorLoginMessage(code: string | string[] | undefined): string | undefined {
+  const value = Array.isArray(code) ? code[0] : code;
+  return value && Object.hasOwn(INSPECTOR_LOGIN_MESSAGES, value)
+    ? INSPECTOR_LOGIN_MESSAGES[value as keyof typeof INSPECTOR_LOGIN_MESSAGES]
     : undefined;
 }

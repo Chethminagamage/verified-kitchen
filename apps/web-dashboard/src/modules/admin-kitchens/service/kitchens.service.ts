@@ -1,4 +1,6 @@
+import { SUPABASE_URL } from "@/config/env";
 import type { ActionState } from "@/modules/admin/model/admin.model";
+import { mediaUrl } from "@/shared/utils/media";
 import { AccountsService } from "@/modules/admin-accounts/service/accounts.service";
 
 import {
@@ -37,6 +39,8 @@ export function toListing(row: KitchenRow): KitchenListing {
     prepMinutes: row.prep_minutes,
     opensAt: row.opens_at.slice(0, 5),
     closesAt: row.closes_at.slice(0, 5),
+    contactPhone: row.contact_phone ?? "",
+    licenceNumber: row.licence_number ?? "",
   };
 }
 
@@ -61,8 +65,9 @@ export class KitchensService {
         code: k.code,
         name: k.name,
         location: k.location,
-        emoji: k.emoji,
+        bannerUrl: mediaUrl(SUPABASE_URL, k.banner_path),
         isPublic: k.is_public,
+        isSample: k.is_sample,
         createdAt: k.created_at,
         rating: rating ? { status: rating.status, grade: rating.grade } : null,
         devicesTotal: own.length,
@@ -88,6 +93,7 @@ export class KitchensService {
     return {
       id: kitchen.id,
       code: kitchen.code,
+      bannerUrl: mediaUrl(SUPABASE_URL, kitchen.banner_path),
       isPublic: kitchen.is_public,
       publishedAt: kitchen.published_at,
       createdAt: kitchen.created_at,

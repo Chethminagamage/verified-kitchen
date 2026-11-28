@@ -14,6 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
+      inspections: {
+        Row: {
+          actions_required: string | null
+          created_at: string
+          findings: string
+          follow_up_on: string | null
+          grade: string
+          id: string
+          inspected_on: string
+          inspector_id: string | null
+          inspector_name: string
+          kitchen_id: string
+          score: number
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      inspector_access_log: {
+        Row: {
+          action: string
+          created_at: string
+          id: number
+          inspector_id: string | null
+          inspector_name: string
+          kitchen_id: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       admin_audit_log: {
         Row: {
           action: string
@@ -403,6 +434,9 @@ export type Database = {
           prep_minutes: number
           timezone: string
           banner_path: string | null
+          is_sample: boolean
+          contact_phone: string | null
+          licence_number: string | null
         }
         Insert: {
           published_at?: string | null
@@ -421,6 +455,9 @@ export type Database = {
           prep_minutes?: number
           timezone?: string
           banner_path?: string | null
+          is_sample?: boolean
+          contact_phone?: string | null
+          licence_number?: string | null
         }
         Update: {
           published_at?: string | null
@@ -439,6 +476,9 @@ export type Database = {
           prep_minutes?: number
           timezone?: string
           banner_path?: string | null
+          is_sample?: boolean
+          contact_phone?: string | null
+          licence_number?: string | null
         }
         Relationships: []
       }
@@ -1067,6 +1107,7 @@ export type Database = {
           location: string | null
           monitored_now: boolean | null
           banner_path: string | null
+          licence_number: string | null
           name: string | null
           opens_at: string | null
           personal_score: number | null
@@ -1161,9 +1202,15 @@ export type Database = {
       }
     }
     Functions: {
+      admin_cancel_invitation: {
+        Args: { p_user: string }
+        Returns: string
+      }
       admin_create_kitchen: {
         Args: {
           p_closes_at: string
+          p_contact_phone?: string | null
+          p_licence_number?: string | null
           p_cuisine: string | null
           p_delivery_fee_lkr: number
           p_description: string | null
@@ -1179,6 +1226,10 @@ export type Database = {
       admin_link_staff: {
         Args: { p_kitchen: string; p_user: string }
         Returns: undefined
+      }
+      admin_overview_stats: {
+        Args: { p_now?: string }
+        Returns: Json
       }
       admin_list_accounts: {
         Args: { p_user?: string }
@@ -1239,6 +1290,8 @@ export type Database = {
       admin_update_kitchen: {
         Args: {
           p_closes_at: string
+          p_contact_phone?: string | null
+          p_licence_number?: string | null
           p_cuisine: string | null
           p_delivery_fee_lkr: number
           p_description: string | null
@@ -1271,6 +1324,99 @@ export type Database = {
         Returns: Database["public"]["Enums"]["user_role"]
       }
       has_kitchen_access: { Args: { p_kitchen: string }; Returns: boolean }
+      inspector_daily_scores: {
+        Args: { p_kitchen: string; p_days?: number }
+        Returns: {
+          day: string
+          environmental_score: number | null
+          food_prep_score: number | null
+          overall_score: number | null
+          personal_score: number | null
+          samples: number
+          violations: number
+        }[]
+      }
+      inspector_inspections: {
+        Args: { p_kitchen: string }
+        Returns: {
+          actions_required: string | null
+          anchor_status: string | null
+          chain_seq: number | null
+          created_at: string
+          fabric_block: number | null
+          findings: string
+          follow_up_on: string | null
+          grade: string
+          id: string
+          inspected_on: string
+          inspector_name: string
+          score: number
+        }[]
+      }
+      inspector_kitchen: {
+        Args: { p_kitchen: string }
+        Returns: Json
+      }
+      inspector_kitchens: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          audit_pending: number
+          audit_records: number
+          code: string
+          follow_up_on: string | null
+          grade: string | null
+          id: string
+          is_public: boolean
+          last_inspected_on: string | null
+          last_inspection_grade: string | null
+          last_score_at: string | null
+          licence_number: string | null
+          location: string | null
+          name: string
+          open_violations: number
+          rating: number | null
+          rating_status: string | null
+          violations_30d: number
+        }[]
+      }
+      inspector_record_inspection: {
+        Args: {
+          p_actions_required?: string | null
+          p_findings: string
+          p_follow_up_on?: string | null
+          p_grade: string
+          p_inspected_on: string
+          p_kitchen: string
+          p_score: number
+        }
+        Returns: string
+      }
+      inspector_verify_chain: {
+        Args: { p_kitchen: string; p_seqs?: number[] }
+        Returns: Json
+      }
+      inspector_violations: {
+        Args: { p_kitchen: string; p_limit?: number }
+        Returns: {
+          acknowledged_at: string | null
+          ai_confidence: number | null
+          anchor_status: string | null
+          chain_seq: number | null
+          fabric_block: number | null
+          id: string
+          indicator: string
+          occurred_at: string
+          pillar: string
+          resolved_at: string | null
+          score_impact: number | null
+          sensor_unit: string | null
+          sensor_value: number | null
+          severity: string
+          source: string
+          status: string
+          title: string
+        }[]
+      }
       hygiene_score_series: {
         Args: {
           p_bucket?: string

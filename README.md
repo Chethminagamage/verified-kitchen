@@ -45,11 +45,11 @@ Only detection metadata leaves the edge device. **No video or images are stored 
 
 | Path | What it is | Status |
 |---|---|---|
-| `apps/web-dashboard` | Next.js 16 operator console and `/admin` site (TypeScript, Tailwind, Recharts) | All pages on live data: hygiene, environment, AI monitoring (PPE + food preparation), violations, audit, reports, orders, settings |
+| `apps/web-dashboard` | Next.js 16 operator console, `/admin` site and `/inspector` console for Public Health Inspectors (TypeScript, Tailwind, Recharts) | All pages on live data: hygiene, environment, AI monitoring (PPE + food preparation), violations, audit, reports, orders, settings |
 | `services/edge-service` | Python 3.13 MQTT ingestion, scoring engine, violation rules, public rating, Supabase writer, simulator | Live with the real ESP32 and the camera (`edge-service vision`: PPE and food-preparation YOLO models on CoreML) |
 | `infrastructure/supabase` | SQL migrations, seed, demo data, maintenance scripts, database test suite | 12 migrations |
 | `iot/esp32` | ESP32 firmware (BME280 + DS18B20 + PCF8563 → MQTT) | Live (firmware 1.1.0, up to three Wi-Fi networks) |
-| `services/blockchain` | Hyperledger Fabric anchoring | Planned |
+| `services/blockchain` | Hyperledger Fabric audit ledger: two organisations (platform + Health Authority), append-only anchoring chaincode, anchoring service (Node.js) | Running; inspector console verifies against the Health Authority peer |
 | `apps/mobile-app` | Flutter consumer app (Riverpod, go_router): browse and search kitchens and dishes, hygiene grades, cart, cash-on-delivery ordering, live tracking, reorder, feedback | Working (Android; iOS configured) |
 | `docs/` | Architecture, database, API and testing notes | — |
 

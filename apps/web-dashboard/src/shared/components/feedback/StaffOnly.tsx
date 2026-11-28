@@ -5,7 +5,7 @@ import { logoutAction } from "@/modules/auth/controller/auth.controller";
 interface StaffOnlyProps {
   email: string;
   /** Why this account may not use the page. */
-  reason: "customer" | "disabled" | "not_admin";
+  reason: "customer" | "disabled" | "not_admin" | "not_inspector";
 }
 
 const TEXT: Record<StaffOnlyProps["reason"], { title: string; body: (email: string) => string }> = {
@@ -17,6 +17,10 @@ const TEXT: Record<StaffOnlyProps["reason"], { title: string; body: (email: stri
   disabled: {
     title: "This account has been disabled",
     body: (email) => `${email} can no longer sign in. Contact your Verified Kitchen administrator.`,
+  },
+  not_inspector: {
+    title: "Public Health Inspectors only",
+    body: (email) => `${email} is not an inspector account. Kitchen staff use the kitchen console.`,
   },
   not_admin: {
     title: "Administrators only",

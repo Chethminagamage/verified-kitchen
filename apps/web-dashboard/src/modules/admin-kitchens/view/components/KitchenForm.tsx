@@ -42,6 +42,27 @@ export default function KitchenForm({ kitchenId, initial, timeZones, live }: Kit
         </Field>
       </div>
 
+      <fieldset className="rounded-2xl border border-slate-200 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-900">Business details</legend>
+        <p className="mb-4 text-xs leading-5 text-slate-500">
+          The licence number is shown on the kitchen&apos;s page in the app, as delivery apps show a food-safety
+          licence, and is needed to go live. The contact number is for the platform team only.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="licence_number" label="Food business licence / PHI registration no." error={errors.licence_number}
+            hint={required ? "Required while live" : "Needed to go live"}>
+            <input id="licence_number" name="licence_number" defaultValue={initial.licenceNumber} maxLength={40}
+              placeholder="KD/PHI/2026/0142" autoCapitalize="characters" className={inputClass(errors.licence_number)}
+              {...describedBy("licence_number", errors.licence_number, "hint")} />
+          </Field>
+          <Field id="contact_phone" label="Contact number" error={errors.contact_phone} hint="For the platform team">
+            <input id="contact_phone" name="contact_phone" type="tel" defaultValue={initial.contactPhone} maxLength={20}
+              placeholder="081 222 3344" autoComplete="tel" className={inputClass(errors.contact_phone)}
+              {...describedBy("contact_phone", errors.contact_phone, "For the platform team")} />
+          </Field>
+        </div>
+      </fieldset>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <Field id="location" label="Location" error={errors.location} hint="Area or city, e.g. Kandy">
           <input id="location" name="location" defaultValue={initial.location} maxLength={120}

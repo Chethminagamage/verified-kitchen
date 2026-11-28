@@ -80,6 +80,21 @@ jobs:
       - name: Apply migrations + seed and run assertions
         run: ./infrastructure/supabase/tests/run.sh
 
+  blockchain:
+    name: Blockchain (chaincode + anchoring service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Anchoring chaincode
+        working-directory: services/blockchain/chaincode/audit-anchor
+        run: npm ci && npm test
+      - name: Anchoring service
+        working-directory: services/blockchain/anchor-service
+        run: npm ci && npm test
+
   mobile-app:
     name: Mobile app
     runs-on: ubuntu-latest

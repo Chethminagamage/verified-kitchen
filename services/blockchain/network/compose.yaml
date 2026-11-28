@@ -1,0 +1,145 @@
+# The Verified Kitchen audit ledger: one orderer, one peer per organisation,
+# and each organisation's own copy of the anchoring chaincode (run as a service).
+# Started and stopped by ./network.sh; memory is capped so the Mac stays usable.
+
+name: vk-ledger
+
+x-peer-env: &peer-env
+  FABRIC_LOGGING_SPEC: "INFO:gossip=warning:msp=warning"
+  CORE_VM_ENDPOINT: "" # no Docker-in-Docker: chaincode runs as a service
+  CORE_PEER_TLS_ENABLED: "true"
+  CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+  CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+  CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+  CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+  CORE_PEER_PROFILE_ENABLED: "false"
+  CORE_METRICS_PROVIDER: prometheus
+  CORE_CHAINCODE_EXECUTETIMEOUT: 60s
+
+services:
+  orderer.orderer.vk:
+    image: hyperledger/fabric-orderer:3.1.5
+    container_name: orderer.orderer.vk
+    environment:
+      FABRIC_LOGGING_SPEC: INFO
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: "7050"
+      ORDERER_GENERAL_LOCALMSPID: OrdererMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /var/hyperledger/orderer/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_ADMIN_TLS_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:9443
+      ORDERER_METRICS_PROVIDER: prometheus
+    volumes:
+      - ./organizations/ordererOrganizations/orderer.vk/orderers/orderer.orderer.vk/msp:/var/hyperledger/orderer/msp:ro
+      - ./organizations/ordererOrganizations/orderer.vk/orderers/orderer.orderer.vk/tls:/var/hyperledger/orderer/tls:ro
+      - orderer-data:/var/hyperledger/production/orderer
+    ports:
+      - "127.0.0.1:7050:7050"
+      - "127.0.0.1:7053:7053"
+      - "127.0.0.1:9443:9443"
+    mem_limit: 384m
+    restart: unless-stopped
+    networks: [ledger]
+
+  peer0.platform.vk:
+    image: hyperledger/fabric-peer:3.1.5
+    container_name: peer0.platform.vk
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer0.platform.vk
+      CORE_PEER_ADDRESS: peer0.platform.vk:7051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:7051
+      CORE_PEER_CHAINCODEADDRESS: peer0.platform.vk:7052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:7052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.platform.vk:7051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.platform.vk:7051
+      CORE_PEER_LOCALMSPID: VerifiedKitchenMSP
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9444
+      CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer0platform"}'
+    volumes:
+      - ./organizations/peerOrganizations/platform.vk/peers/peer0.platform.vk/msp:/etc/hyperledger/fabric/msp:ro
+      - ./organizations/peerOrganizations/platform.vk/peers/peer0.platform.vk/tls:/etc/hyperledger/fabric/tls:ro
+      - platform-peer-data:/var/hyperledger/production
+    ports:
+      - "127.0.0.1:7051:7051"
+      - "127.0.0.1:9444:9444"
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on: [orderer.orderer.vk]
+    networks: [ledger]
+
+  peer0.health.vk:
+    image: hyperledger/fabric-peer:3.1.5
+    container_name: peer0.health.vk
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID: peer0.health.vk
+      CORE_PEER_ADDRESS: peer0.health.vk:9051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:9051
+      CORE_PEER_CHAINCODEADDRESS: peer0.health.vk:9052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:9052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.health.vk:9051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.health.vk:9051
+      CORE_PEER_LOCALMSPID: HealthAuthorityMSP
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9445
+      CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer0health"}'
+    volumes:
+      - ./organizations/peerOrganizations/health.vk/peers/peer0.health.vk/msp:/etc/hyperledger/fabric/msp:ro
+      - ./organizations/peerOrganizations/health.vk/peers/peer0.health.vk/tls:/etc/hyperledger/fabric/tls:ro
+      - health-peer-data:/var/hyperledger/production
+    ports:
+      - "127.0.0.1:9051:9051"
+      - "127.0.0.1:9445:9445"
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on: [orderer.orderer.vk]
+    networks: [ledger]
+
+  # Each organisation runs its own copy of the anchoring chaincode; the peer
+  # connects to it (chaincode as a service). Started by ./network.sh deploy,
+  # which writes the installed package IDs to .chaincode.env.
+  anchor-cc.platform.vk:
+    build: ../chaincode/audit-anchor
+    image: vk/audit-anchor-cc:1.0
+    container_name: anchor-cc.platform.vk
+    profiles: [chaincode]
+    environment:
+      CHAINCODE_SERVER_ADDRESS: 0.0.0.0:9999
+      CHAINCODE_ID: ${PLATFORM_CC_ID:-unset}
+    mem_limit: 160m
+    restart: unless-stopped
+    networks: [ledger]
+
+  anchor-cc.health.vk:
+    build: ../chaincode/audit-anchor
+    image: vk/audit-anchor-cc:1.0
+    container_name: anchor-cc.health.vk
+    profiles: [chaincode]
+    environment:
+      CHAINCODE_SERVER_ADDRESS: 0.0.0.0:9999
+      CHAINCODE_ID: ${HEALTH_CC_ID:-unset}
+    mem_limit: 160m
+    restart: unless-stopped
+    networks: [ledger]
+
+volumes:
+  orderer-data:
+  platform-peer-data:
+  health-peer-data:
+
+networks:
+  ledger:
+    name: vk-ledger

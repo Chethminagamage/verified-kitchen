@@ -1,0 +1,19 @@
+{
+  "name": "vk-audit-anchor-chaincode",
+  "version": "1.0.0",
+  "description": "Verified Kitchen: anchors audit-record hash-chain checkpoints on Hyperledger Fabric",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "fabric-chaincode-node server --chaincode-address=$CHAINCODE_SERVER_ADDRESS --chaincode-id=$CHAINCODE_ID",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "fabric-contract-api": "2.5.8",
+    "fabric-shim": "2.5.8"
+  }
+}
