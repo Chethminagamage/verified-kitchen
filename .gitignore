@@ -11,3 +11,14 @@ infrastructure/mosquitto/data/
 # ESP32 firmware secrets and build output
 iot/esp32/include/secrets.h
 iot/esp32/.pio/
+
+# Hyperledger Fabric: downloaded tools, generated keys/certificates and ledger data (never commit)
+services/blockchain/.fabric/
+services/blockchain/network/organizations/
+services/blockchain/network/channel-artifacts/
+
+.chaincode.env
+services/blockchain/chaincode/audit-anchor/node_modules/
+
+# Python bytecode caches
+__pycache__/

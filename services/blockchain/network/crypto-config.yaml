@@ -1,0 +1,43 @@
+# Identities (keys and certificates) of the Verified Kitchen audit ledger,
+# generated once by `cryptogen` into ./organizations (never committed).
+#
+#   OrdererOrg       runs the ordering service (operated by the platform)
+#   VerifiedKitchen  the platform: its edge service submits audit anchors
+#   HealthAuthority  the MOH / PHI side: keeps its own copy of the ledger and
+#                    must endorse every anchor, so the platform cannot write alone
+#
+# "localhost" is added to every node certificate so tools on the Mac can
+# connect over TLS through the published ports.
+
+OrdererOrgs:
+  - Name: Orderer
+    Domain: orderer.vk
+    EnableNodeOUs: true
+    Specs:
+      - Hostname: orderer
+        SANS:
+          - localhost
+          - 127.0.0.1
+
+PeerOrgs:
+  - Name: VerifiedKitchen
+    Domain: platform.vk
+    EnableNodeOUs: true
+    Template:
+      Count: 1
+      SANS:
+        - localhost
+        - 127.0.0.1
+    Users:
+      Count: 1 # User1: the identity the anchoring service submits with
+
+  - Name: HealthAuthority
+    Domain: health.vk
+    EnableNodeOUs: true
+    Template:
+      Count: 1
+      SANS:
+        - localhost
+        - 127.0.0.1
+    Users:
+      Count: 1 # User1: the identity the inspector console reads with

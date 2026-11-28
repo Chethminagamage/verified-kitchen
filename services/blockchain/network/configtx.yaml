@@ -1,0 +1,153 @@
+# Channel configuration of the audit ledger (Hyperledger Fabric 3.1).
+# One application channel, "audit-anchors", with two member organisations;
+# a single Raft orderer is enough for the prototype.
+#
+# Changing anything here only affects a NEW network (./network.sh down, then up).
+
+Organizations:
+  - &OrdererOrg
+    Name: OrdererMSP
+    ID: OrdererMSP
+    MSPDir: organizations/ordererOrganizations/orderer.vk/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('OrdererMSP.member')"
+      Writers:
+        Type: Signature
+        Rule: "OR('OrdererMSP.member')"
+      Admins:
+        Type: Signature
+        Rule: "OR('OrdererMSP.admin')"
+    OrdererEndpoints:
+      - orderer.orderer.vk:7050
+
+  - &VerifiedKitchen
+    Name: VerifiedKitchenMSP
+    ID: VerifiedKitchenMSP
+    MSPDir: organizations/peerOrganizations/platform.vk/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('VerifiedKitchenMSP.admin', 'VerifiedKitchenMSP.peer', 'VerifiedKitchenMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('VerifiedKitchenMSP.admin', 'VerifiedKitchenMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('VerifiedKitchenMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('VerifiedKitchenMSP.peer')"
+    AnchorPeers:
+      - Host: peer0.platform.vk
+        Port: 7051
+
+  - &HealthAuthority
+    Name: HealthAuthorityMSP
+    ID: HealthAuthorityMSP
+    MSPDir: organizations/peerOrganizations/health.vk/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('HealthAuthorityMSP.admin', 'HealthAuthorityMSP.peer', 'HealthAuthorityMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('HealthAuthorityMSP.admin', 'HealthAuthorityMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('HealthAuthorityMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('HealthAuthorityMSP.peer')"
+    AnchorPeers:
+      - Host: peer0.health.vk
+        Port: 9051
+
+Capabilities:
+  Channel: &ChannelCapabilities
+    V3_0: true
+  Orderer: &OrdererCapabilities
+    V2_0: true
+  Application: &ApplicationCapabilities
+    V2_5: true
+
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    # Both organisations must approve a chaincode definition (2 of 2).
+    LifecycleEndorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+    Endorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+  Capabilities:
+    <<: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  EtcdRaft:
+    Consenters:
+      - Host: orderer.orderer.vk
+        Port: 7050
+        ClientTLSCert: organizations/ordererOrganizations/orderer.vk/orderers/orderer.orderer.vk/tls/server.crt
+        ServerTLSCert: organizations/ordererOrganizations/orderer.vk/orderers/orderer.orderer.vk/tls/server.crt
+  # Anchors arrive every few minutes, so a block is cut within 2 s.
+  BatchTimeout: 2s
+  BatchSize:
+    MaxMessageCount: 10
+    AbsoluteMaxBytes: 99 MB
+    PreferredMaxBytes: 512 KB
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    BlockValidation:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+  Capabilities:
+    <<: *OrdererCapabilities
+
+Channel: &ChannelDefaults
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+  Capabilities:
+    <<: *ChannelCapabilities
+
+Profiles:
+  AuditAnchorChannel:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *VerifiedKitchen
+        - *HealthAuthority
