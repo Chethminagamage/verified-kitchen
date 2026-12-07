@@ -55,6 +55,11 @@ export interface DailyScore {
   environmental: number | null;
   samples: number;
   violations: number;
+  /** The day's figures on the audit chain: null until the day is closed. */
+  ledgerStatus: AnchorStatus;
+  ledgerBlock: number | null;
+  /** 1 = recorded once; more = revised because monitoring data arrived late. */
+  revisions: number;
 }
 
 export type AnchorStatus = "verified" | "pending" | "failed" | null;
@@ -185,6 +190,19 @@ export interface ChainReport {
   lastAnchoredAt: string | null;
   lastBlock: number | null;
   hashes: { seq: number; hash: string }[];
+  /** Closed days: the figures on the chain against the figures recomputed now. */
+  scores: {
+    locked: number;
+    revised: number;
+    pendingRevision: number;
+    changed: { day: string; recorded: number | null; now: number | null }[];
+  };
+  /** The grade history and the published grade against the chain. */
+  grades: {
+    changes: number;
+    problems: { changedAt: string | null; problem: string }[];
+    currentMatches: boolean | null;
+  };
 }
 
 /** One checkpoint as stored on the ledger by the anchoring chaincode. */
@@ -233,6 +251,36 @@ export function compareWithLedger(report: ChainReport, ledger: LedgerRead): Veri
     tampered = true;
     details.push(`${plural(report.failed, "record")} could not be anchored because the chain did not verify.`);
   }
+  for (const c of report.scores.changed) {
+    tampered = true;
+    details.push(
+      c.now === null
+        ? `The scores of ${formatDay(c.day)} were removed after the day was recorded (recorded overall ${c.recorded ?? "—"}).`
+        : `The daily score of ${formatDay(c.day)} was changed after it was recorded: recorded ${c.recorded ?? "—"}, now ${c.now}.`,
+    );
+  }
+  for (const g of report.grades.problems) {
+    tampered = true;
+    const when = g.changedAt ? ` of ${formatDay(g.changedAt.slice(0, 10))}` : "";
+    details.push(`A grade change${when} was ${g.problem}.`);
+  }
+  if (report.grades.currentMatches === false) {
+    tampered = true;
+    details.push("The published grade differs from the last grade change recorded on the chain.");
+  }
+
+  // Not tampering, but worth knowing.
+  const notes: string[] = [];
+  if (report.scores.revised > 0) {
+    notes.push(
+      `${plural(report.scores.revised, "closed day")} ${report.scores.revised === 1 ? "was" : "were"} revised because monitoring data arrived late; the earlier figures stay on the chain.`,
+    );
+  }
+  if (report.scores.pendingRevision > 0) {
+    notes.push(
+      `${plural(report.scores.pendingRevision, "closed day")} ${report.scores.pendingRevision === 1 ? "has" : "have"} late monitoring data that will be recorded as a revision within the hour.`,
+    );
+  }
 
   if (!ledger.available) {
     return {
@@ -244,6 +292,7 @@ export function compareWithLedger(report: ChainReport, ledger: LedgerRead): Veri
         tampered
           ? "The Health Authority's copy of the ledger could not be reached to compare."
           : "The database chain is intact, but the Health Authority's copy of the ledger could not be reached to compare. Try again later.",
+        ...(tampered ? [] : notes),
       ],
     };
   }
@@ -273,6 +322,7 @@ export function compareWithLedger(report: ChainReport, ledger: LedgerRead): Veri
       headline: "Not anchored yet",
       details: [
         `The database chain of ${plural(report.records, "record")} is intact. The records have not been anchored on the ledger yet; the anchoring service does this every few minutes.`,
+        ...notes,
       ],
     };
   }
@@ -289,6 +339,7 @@ export function compareWithLedger(report: ChainReport, ledger: LedgerRead): Veri
       report.pending > 0
         ? `${plural(report.pending, "newer record")} ${report.pending === 1 ? "is" : "are"} waiting to be anchored.`
         : "Every record is anchored.",
+      ...notes,
     ],
   };
 }
@@ -310,6 +361,13 @@ export function gradeTone(grade: Grade | null): "green" | "amber" | "red" | "sla
   if (grade === "C") return "amber";
   if (grade === "D") return "red";
   return "slate";
+}
+
+/** The timeline's ledger column: open (today), not monitored, or the day's record on the chain. */
+export function dayLedgerLabel(d: Pick<DailyScore, "ledgerStatus" | "ledgerBlock" | "revisions" | "samples">): string {
+  if (d.ledgerStatus === null) return d.samples > 0 ? "Not closed yet" : "—";
+  const label = anchorLabel(d.ledgerStatus, d.ledgerBlock);
+  return d.revisions > 1 ? `${label} · revised` : label;
 }
 
 export function anchorLabel(status: AnchorStatus, block: number | null): string {

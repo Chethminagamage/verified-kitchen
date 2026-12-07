@@ -965,4 +965,143 @@ update public.audit_records set event_payload = :'original_payload'::jsonb where
 alter table public.audit_records enable trigger audit_records_protect_trg;
 select pg_temp.check((select ok from public.audit_chain_status(:'k2'::uuid)), 'the restored chain verifies again');
 
+-- ---------------------------------------------------------------------
+-- Daily scores and grade changes on the audit chain (kitchen-002)
+--   d1 / d2 = three and two days ago (kitchen-local), always closed.
+--   kitchen-closed is flagged as a sample kitchen: its data is never recorded.
+-- ---------------------------------------------------------------------
+select (now() at time zone 'Asia/Colombo')::date - 3 as d1, (now() at time zone 'Asia/Colombo')::date - 2 as d2,
+       (select id::text from public.kitchens where code = 'kitchen-closed') as ks \gset
+update public.kitchens set is_sample = true where id = :'ks'::uuid;
+insert into public.hygiene_scores (kitchen_id, computed_at, window_start, window_end, overall_score, personal_score, config_id)
+select k, ((:'d1'::date + t)::timestamp at time zone 'Asia/Colombo'),
+       ((:'d1'::date + t)::timestamp at time zone 'Asia/Colombo') - interval '5 minutes',
+       ((:'d1'::date + t)::timestamp at time zone 'Asia/Colombo'), s, s + 2,
+       (select id from public.scoring_configs where is_active limit 1)
+  from (values (:'k2'::uuid, time '10:00', 80.0), (:'k2'::uuid, time '14:00', 90.0), (:'ks'::uuid, time '12:00', 50.0)) v(k, t, s);
+insert into public.hygiene_scores (kitchen_id, computed_at, window_start, window_end, overall_score, config_id)
+select :'k2'::uuid, ((:'d2'::date + time '12:00')::timestamp at time zone 'Asia/Colombo'),
+       ((:'d2'::date + time '11:55')::timestamp at time zone 'Asia/Colombo'),
+       ((:'d2'::date + time '12:00')::timestamp at time zone 'Asia/Colombo'), 70.0,
+       (select id from public.scoring_configs where is_active limit 1);
+
+set role authenticated;
+set request.jwt.claim.sub = '88888888-8888-8888-8888-888888888888';
+select pg_temp.check_fails('select public.audit_close_score_days()', 'only the system closes days on the audit chain');
+reset role;
+set request.jwt.claim.sub = '';
+
+set role service_role;
+select public.audit_close_score_days();
+reset role;
+select pg_temp.check(
+  (select count(*) = 2 from public.audit_records where kitchen_id = :'k2'::uuid and event_type = 'daily_score_closed'),
+  'each closed day with monitoring is recorded on the audit chain once');
+select pg_temp.check(
+  (select event_payload -> 'figures' = '{"overall": 85.0, "personal": 87.0, "food_prep": null, "environmental": null, "samples": 2}'::jsonb
+     from public.audit_records where kitchen_id = :'k2'::uuid and event_type = 'daily_score_closed'
+      and event_payload ->> 'day' = :'d1'),
+  'the recorded figures are the day''s averages, as the PHI timeline shows them');
+select pg_temp.check(not exists (select 1 from public.audit_records where kitchen_id = :'ks'::uuid),
+  'sample kitchens are never recorded on the audit chain');
+set role service_role;
+select pg_temp.check((public.audit_close_score_days() ->> 'closed')::int = 0, 'closing again records nothing new');
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '88888888-8888-8888-8888-888888888888';
+select pg_temp.check(
+  (select ledger_status = 'pending' and revisions = 1 from public.inspector_daily_scores(:'k2'::uuid, 7) where day = :'d1'::date),
+  'the inspector timeline shows a closed day as recorded, waiting to be anchored');
+select pg_temp.check(
+  (select ledger_status is null and revisions = 0
+     from public.inspector_daily_scores(:'k2'::uuid, 7) where day = (now() at time zone 'Asia/Colombo')::date),
+  'today is not closed yet');
+select pg_temp.check(
+  (select (v -> 'scores' ->> 'locked')::int = 2 and jsonb_array_length(v -> 'scores' -> 'changed') = 0
+     from public.inspector_verify_chain(:'k2'::uuid) v),
+  'verification finds every closed day unchanged');
+reset role;
+set request.jwt.claim.sub = '';
+
+-- Late data (the edge service catching up) becomes a recorded revision, never a silent change.
+insert into public.hygiene_scores (kitchen_id, computed_at, window_start, window_end, overall_score, config_id)
+select :'k2'::uuid, ((:'d1'::date + time '18:00')::timestamp at time zone 'Asia/Colombo'),
+       ((:'d1'::date + time '17:55')::timestamp at time zone 'Asia/Colombo'),
+       ((:'d1'::date + time '18:00')::timestamp at time zone 'Asia/Colombo'), 40.0,
+       (select id from public.scoring_configs where is_active limit 1);
+select pg_temp.check(
+  (select (r -> 'scores' ->> 'pending_revision')::int = 1 and jsonb_array_length(r -> 'scores' -> 'changed') = 0
+     from public.audit_scores_report(:'k2'::uuid) r),
+  'late data waiting to be recorded is not reported as tampering');
+set role service_role;
+select pg_temp.check((public.audit_close_score_days() ->> 'revised')::int = 1, 'late data is recorded as a revision');
+reset role;
+select pg_temp.check(
+  (select event_payload -> 'previous' ->> 'overall' = '85.0' and event_payload -> 'figures' ->> 'overall' = '70.0'
+          and (event_payload ->> 'revision')::int = 2
+     from public.audit_records where kitchen_id = :'k2'::uuid and event_type = 'daily_score_revised'),
+  'the revision keeps the previous figures next to the new ones');
+select pg_temp.check(
+  (select (r -> 'scores' ->> 'revised')::int = 1 and (r -> 'scores' ->> 'pending_revision')::int = 0
+          and jsonb_array_length(r -> 'scores' -> 'changed') = 0
+     from public.audit_scores_report(:'k2'::uuid) r),
+  'after the revision the day verifies again');
+
+-- Rolling old scores up into hourly sums (evidence retention) gives the same daily figures.
+select public.purge_old_evidence(interval '1 day');
+select pg_temp.check(not exists (select 1 from public.hygiene_scores where kitchen_id = :'k2'::uuid and computed_at < now() - interval '2 days'),
+  'fixture: the old raw scores were rolled up');
+select pg_temp.check(
+  (select jsonb_array_length(r -> 'scores' -> 'changed') = 0 from public.audit_scores_report(:'k2'::uuid) r),
+  'the retention roll-up is never mistaken for tampering');
+
+-- Changing a recorded day below the database rules is detected.
+update public.hygiene_scores_hourly set overall_sum = overall_sum + 50
+ where kitchen_id = :'k2'::uuid and (bucket at time zone 'Asia/Colombo')::date = :'d2'::date;
+select pg_temp.check(
+  (select (r -> 'scores' -> 'changed' -> 0 ->> 'day') = :'d2' and (r -> 'scores' -> 'changed' -> 0 -> 'now' ->> 'overall') = '120.0'
+     from public.audit_scores_report(:'k2'::uuid) r),
+  'a closed day whose scores were changed afterwards is reported, with recorded and current figures');
+update public.hygiene_scores_hourly set overall_sum = overall_sum - 50
+ where kitchen_id = :'k2'::uuid and (bucket at time zone 'Asia/Colombo')::date = :'d2'::date;
+
+-- Grade changes
+insert into public.public_ratings (kitchen_id, status, coverage, config_version)
+values (:'k2'::uuid, 'pending', 0.2, 'v1-live');
+update public.public_ratings set status = 'verified', rating = 72.5, grade = 'B', coverage = 0.9 where kitchen_id = :'k2'::uuid;
+update public.public_ratings set rating = 74.0 where kitchen_id = :'k2'::uuid;  -- same grade: no change recorded
+select pg_temp.check(
+  (select count(*) = 1 from public.audit_records where kitchen_id = :'k2'::uuid and event_type = 'grade_changed'
+      and event_payload ->> 'new_grade' = 'B' and event_payload ->> 'old_status' = 'pending'),
+  'a grade change is recorded on the audit chain');
+insert into public.public_ratings (kitchen_id, status, coverage, config_version) values (:'ks'::uuid, 'pending', 0.2, 'v1-live');
+update public.public_ratings set status = 'verified', rating = 80, grade = 'B' where kitchen_id = :'ks'::uuid;
+select pg_temp.check(not exists (select 1 from public.audit_records where kitchen_id = :'ks'::uuid),
+  'grade changes of sample kitchens are not recorded');
+select pg_temp.check(
+  (select (r -> 'grades' ->> 'changes')::int = 1 and jsonb_array_length(r -> 'grades' -> 'problems') = 0
+          and (r -> 'grades' ->> 'current_matches')::boolean
+     from public.audit_scores_report(:'k2'::uuid) r),
+  'verification finds the grade history and the published grade consistent');
+
+select id as rc_id from public.rating_changes where kitchen_id = :'k2'::uuid \gset
+update public.rating_changes set new_grade = 'A' where id = :rc_id;
+select pg_temp.check(
+  (select r -> 'grades' -> 'problems' -> 0 ->> 'problem' = 'changed in the grade history' from public.audit_scores_report(:'k2'::uuid) r),
+  'an edited grade change is reported');
+update public.rating_changes set new_grade = 'B' where id = :rc_id;
+
+alter table public.public_ratings disable trigger public_ratings_notify_change;
+update public.public_ratings set grade = 'A' where kitchen_id = :'k2'::uuid;
+alter table public.public_ratings enable trigger public_ratings_notify_change;
+select pg_temp.check(
+  (select not (r -> 'grades' ->> 'current_matches')::boolean from public.audit_scores_report(:'k2'::uuid) r),
+  'a published grade changed without a recorded change is reported');
+alter table public.public_ratings disable trigger public_ratings_notify_change;
+update public.public_ratings set grade = 'B' where kitchen_id = :'k2'::uuid;
+alter table public.public_ratings enable trigger public_ratings_notify_change;
+
+select pg_temp.check((select ok from public.audit_chain_status(:'k2'::uuid)), 'the chain with the new record types verifies');
+
 \echo 'ALL DATABASE ASSERTIONS PASSED'

@@ -18,6 +18,36 @@ const num = (v: unknown): number | null => (v === null || v === undefined ? null
 const grade = (v: unknown): Grade | null => (v === "A" || v === "B" || v === "C" || v === "D" ? v : null);
 const anchor = (v: unknown): AnchorStatus => (v === "verified" || v === "pending" || v === "failed" ? v : null);
 
+const obj = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** inspector_verify_chain's "scores": closed days whose figures no longer match the chain. */
+function scoresReport(v: unknown): ChainReport["scores"] {
+  const r = obj(v);
+  return {
+    locked: Number(r.locked ?? 0),
+    revised: Number(r.revised ?? 0),
+    pendingRevision: Number(r.pending_revision ?? 0),
+    changed: list(r.changed).map((c) => {
+      const row = obj(c);
+      return { day: String(row.day), recorded: num(obj(row.recorded).overall), now: row.now === null ? null : num(obj(row.now).overall) };
+    }),
+  };
+}
+
+/** inspector_verify_chain's "grades": the grade history and published grade against the chain. */
+function gradesReport(v: unknown): ChainReport["grades"] {
+  const r = obj(v);
+  return {
+    changes: Number(r.changes ?? 0),
+    problems: list(r.problems).map((p) => {
+      const row = obj(p);
+      return { changedAt: typeof row.changed_at === "string" ? row.changed_at : null, problem: String(row.problem) };
+    }),
+    currentMatches: typeof r.current_matches === "boolean" ? r.current_matches : null,
+  };
+}
+
 export class InspectorAccessError extends Error {}
 
 /**
@@ -93,6 +123,9 @@ export class InspectorRepository {
       environmental: num(r.environmental_score),
       samples: Number(r.samples),
       violations: Number(r.violations),
+      ledgerStatus: anchor(r.ledger_status),
+      ledgerBlock: num(r.ledger_block),
+      revisions: Number(r.revisions ?? 0),
     }));
   }
 
@@ -172,6 +205,8 @@ export class InspectorRepository {
       lastAnchoredAt: (r.last_anchored_at as string | null) ?? null,
       lastBlock: num(r.last_block),
       hashes: ((r.hashes as { seq: number; hash: string }[] | null) ?? []).map((h) => ({ seq: Number(h.seq), hash: String(h.hash) })),
+      scores: scoresReport(r.scores),
+      grades: gradesReport(r.grades),
     };
   }
 }
