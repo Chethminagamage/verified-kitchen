@@ -35,9 +35,27 @@ describe("audit descriptions", () => {
     );
   });
 
+  it("summarises recorded daily scores and revisions", () => {
+    const figures = { overall: 85, personal: 87, food_prep: null, environmental: null, samples: 2 };
+    expect(describeEvent("daily_score_closed", { day: "2026-12-01", revision: 1, figures }, null)).toBe("2026-12-01: 85/100");
+    expect(
+      describeEvent("daily_score_revised", { day: "2026-12-01", revision: 2, figures: { ...figures, overall: 70 }, previous: figures }, null)
+    ).toBe("2026-12-01: 70/100 (was 85/100)");
+  });
+
+  it("summarises grade changes", () => {
+    expect(describeEvent("grade_changed", { old_status: "pending", new_status: "verified", old_grade: null, new_grade: "B" }, null)).toBe(
+      "pending → Grade B"
+    );
+    expect(describeEvent("grade_changed", { old_status: "verified", new_status: "verified", old_grade: "B", new_grade: "C" }, null)).toBe(
+      "Grade B → Grade C"
+    );
+  });
+
   it("labels events", () => {
     expect(eventLabel("violation_created")).toBe("Violation raised");
-    expect(eventLabel("daily_score_summary")).toBe("daily score summary");
+    expect(eventLabel("grade_changed")).toBe("Grade changed");
+    expect(eventLabel("some_future_event")).toBe("some future event");
   });
 });
 

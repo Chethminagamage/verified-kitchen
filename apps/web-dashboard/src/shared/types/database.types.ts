@@ -232,6 +232,58 @@ export type Database = {
           },
         ]
       }
+      audit_score_days: {
+        Row: {
+          audit_seq: number
+          day: string
+          figures: Json
+          kitchen_id: string
+          revision: number
+          revision_due: boolean
+          updated_at: string
+        }
+        Insert: {
+          audit_seq: number
+          day: string
+          figures: Json
+          kitchen_id: string
+          revision?: number
+          revision_due?: boolean
+          updated_at?: string
+        }
+        Update: {
+          audit_seq?: number
+          day?: string
+          figures?: Json
+          kitchen_id?: string
+          revision?: number
+          revision_due?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_score_days_kitchen_id_fkey"
+            columns: ["kitchen_id"]
+            isOneToOne: false
+            referencedRelation: "kitchens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_score_days_kitchen_id_fkey"
+            columns: ["kitchen_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_kitchens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_score_days_kitchen_id_fkey"
+            columns: ["kitchen_id"]
+            isOneToOne: false
+            referencedRelation: "public_kitchen_scores"
+            referencedColumns: ["kitchen_id"]
+          },
+        ]
+      }
       devices: {
         Row: {
           created_at: string
@@ -1332,6 +1384,9 @@ export type Database = {
           food_prep_score: number | null
           overall_score: number | null
           personal_score: number | null
+          ledger_block: number | null
+          ledger_status: string | null
+          revisions: number
           samples: number
           violations: number
         }[]

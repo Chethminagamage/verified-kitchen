@@ -66,6 +66,9 @@ const EVENT_LABELS: Record<string, string> = {
   violation_created: "Violation raised",
   violation_status_changed: "Violation status changed",
   phi_inspection_recorded: "Health inspection recorded",
+  daily_score_closed: "Daily score recorded",
+  daily_score_revised: "Daily score revised (late data)",
+  grade_changed: "Grade changed",
 };
 
 function record(value: Json): Record<string, Json | undefined> {
@@ -104,6 +107,22 @@ export function describeEvent(eventType: string, payload: Json, currentUserId: s
     const grade = str(p.grade) ?? "?";
     const score = typeof p.score === "number" ? ` · ${p.score}/100` : "";
     return `Grade ${grade}${score} by ${str(p.inspector_name) ?? "a Public Health Inspector"}`;
+  }
+
+  if (eventType === "daily_score_closed" || eventType === "daily_score_revised") {
+    const f = record(p.figures ?? null);
+    const overall = typeof f.overall === "number" ? `${f.overall}/100` : "no score";
+    const day = str(p.day) ?? "?";
+    if (eventType === "daily_score_closed") return `${day}: ${overall}`;
+    const before = record(p.previous ?? null);
+    const was = typeof before.overall === "number" ? ` (was ${before.overall}/100)` : "";
+    return `${day}: ${overall}${was}`;
+  }
+
+  if (eventType === "grade_changed") {
+    const grade = (g: string | null, status: string | null) =>
+      status === "verified" && g ? `Grade ${g}` : status === "incomplete" && g ? `Grade ${g} (monitoring incomplete)` : (status ?? "?");
+    return `${grade(str(p.old_grade), str(p.old_status))} → ${grade(str(p.new_grade), str(p.new_status))}`;
   }
 
   return "";

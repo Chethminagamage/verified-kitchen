@@ -29,7 +29,7 @@ import {
 } from "@/shared/components/charts/chart-theme";
 import EmptyState from "@/shared/components/ui/EmptyState";
 
-import { formatDay, type DailyScore } from "../../model/inspector.model";
+import { dayLedgerLabel, formatDay, type DailyScore } from "../../model/inspector.model";
 
 const VIOLATION_COLOR = "#64748b";
 const shortDay = (day: string) =>
@@ -115,7 +115,7 @@ export default function HygieneTimeline({ data }: { data: DailyScore[] }) {
       <details className="mt-4 text-sm">
         <summary className="cursor-pointer text-slate-500 hover:text-slate-700">Show daily table</summary>
         <div className="mt-3 max-h-80 overflow-auto">
-          <table className="w-full min-w-[36rem] text-left text-xs">
+          <table className="w-full min-w-[44rem] text-left text-xs">
             <thead className="sticky top-0 bg-white text-slate-500">
               <tr>
                 <th className="py-1.5 pr-4 font-medium">Day</th>
@@ -123,7 +123,10 @@ export default function HygieneTimeline({ data }: { data: DailyScore[] }) {
                 <th className="py-1.5 pr-4 text-right font-medium">Personal</th>
                 <th className="py-1.5 pr-4 text-right font-medium">Food prep</th>
                 <th className="py-1.5 pr-4 text-right font-medium">Environment</th>
-                <th className="py-1.5 text-right font-medium">Violations</th>
+                <th className="py-1.5 pr-4 text-right font-medium">Violations</th>
+                <th className="py-1.5 font-medium" title="Each day's figures are recorded on the audit chain once the day is over">
+                  Blockchain
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 tabular-nums text-slate-700">
@@ -134,7 +137,8 @@ export default function HygieneTimeline({ data }: { data: DailyScore[] }) {
                   <td className="py-1.5 pr-4 text-right">{d.personal ?? "—"}</td>
                   <td className="py-1.5 pr-4 text-right">{d.foodPrep ?? "—"}</td>
                   <td className="py-1.5 pr-4 text-right">{d.environmental ?? "—"}</td>
-                  <td className="py-1.5 text-right">{d.violations}</td>
+                  <td className="py-1.5 pr-4 text-right">{d.violations}</td>
+                  <td className={d.ledgerStatus === "verified" ? "py-1.5 text-emerald-700" : "py-1.5 text-slate-500"}>{dayLedgerLabel(d)}</td>
                 </tr>
               ))}
             </tbody>

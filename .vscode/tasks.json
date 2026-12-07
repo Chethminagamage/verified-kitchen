@@ -1,7 +1,24 @@
 {
-  // Cmd+Shift+P -> "Tasks: Run Task" -> "Verified Kitchen: start". Stop with the trash icon in the terminal panel.
+  // Cmd+Shift+P -> "Tasks: Run Task" -> pick a task. Stop with the trash icon in the terminal panel,
+  // or run "Verified Kitchen: stop everything" (also stops the blockchain and frees its memory).
+  //
+  // The whole system = the two "full system" tasks: blockchain (Colima + Fabric ledger + anchoring)
+  // AND broker + edge service + website + camera detection, each in its own terminal.
   "version": "2.0.0",
   "tasks": [
+    {
+      "label": "Verified Kitchen: full system (live camera)",
+      "dependsOn": ["Blockchain: start ledger + anchoring", "Verified Kitchen: start with camera"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      // For demos: the camera is replaced by held-out footage from both visits, with boxes on screen.
+      "label": "Verified Kitchen: full system (demo recording)",
+      "dependsOn": ["Blockchain: start ledger + anchoring", "Verified Kitchen: start with demo recording + preview"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
     {
       "label": "Verified Kitchen: start",
       "type": "shell",
@@ -15,15 +32,33 @@
       "type": "shell",
       "command": "./dev.sh --vision",
       "isBackground": true,
+      "problemMatcher": {
+        "owner": "vk-dev",
+        "pattern": { "regexp": "^__never__$" },
+        "background": { "activeBegins": true, "beginsPattern": "development session", "endsPattern": "Press Ctrl\\+C to stop everything" }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      // Held-out footage from both visits (loops): R02 PPE combinations, then R01 food preparation.
+      "label": "Verified Kitchen: start with demo recording",
+      "type": "shell",
+      "command": "./dev.sh --vision --source=~/vk-data/demo/demo_full_r01_r02.mp4",
+      "isBackground": true,
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
     },
     {
-      "label": "Verified Kitchen: start with demo recording",
+      // Same, with the detection boxes shown on screen (nothing saved; Q closes the window).
+      "label": "Verified Kitchen: start with demo recording + preview",
       "type": "shell",
-      "command": "./dev.sh --vision --source=~/vk-data/demo/foodprep_demo.mp4",
+      "command": "./dev.sh --vision --preview --source=~/vk-data/demo/demo_full_r01_r02.mp4",
       "isBackground": true,
-      "problemMatcher": [],
+      "problemMatcher": {
+        "owner": "vk-dev",
+        "pattern": { "regexp": "^__never__$" },
+        "background": { "activeBegins": true, "beginsPattern": "development session", "endsPattern": "Press Ctrl\\+C to stop everything" }
+      },
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
     },
     {
@@ -33,6 +68,27 @@
       "isBackground": true,
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      // Colima (Docker) + the Fabric audit ledger + the anchoring service (log stays in this terminal).
+      "label": "Blockchain: start ledger + anchoring",
+      "type": "shell",
+      "command": "./services/blockchain/start.sh",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vk-blockchain",
+        "pattern": { "regexp": "^__never__$" },
+        "background": { "activeBegins": true, "beginsPattern": "Starting", "endsPattern": "Anchoring service running" }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      // Stops everything the tasks above started; the ledger data is kept.
+      "label": "Verified Kitchen: stop everything",
+      "type": "shell",
+      "command": "pkill -INT -f 'edge-service (run|vision)'; pkill -TERM -f 'mosquitto -c mosquitto.conf'; lsof -ti tcp:3000 -sTCP:LISTEN | xargs kill 2>/dev/null; ./services/blockchain/stop.sh",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
     }
   ]
 }

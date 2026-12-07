@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   anchorLabel,
+  dayLedgerLabel,
   compareWithLedger,
   localDate,
   parseInspectionForm,
@@ -91,6 +92,8 @@ describe("verifying against the Health Authority's ledger", () => {
       { seq: 3, hash: hash(3) },
       { seq: 5, hash: hash(5) },
     ],
+    scores: { locked: 3, revised: 0, pendingRevision: 0, changed: [] },
+    grades: { changes: 1, problems: [], currentMatches: true },
     ...over,
   });
   const cp = (seq: number, eventHash = hash(seq)): LedgerCheckpoint => ({
@@ -143,6 +146,58 @@ describe("verifying against the Health Authority's ledger", () => {
 
   it("records the anchoring service refused count as tampering", () => {
     expect(compareWithLedger(report({ failed: 2 }), { available: true, checkpoints: [cp(3)] }).state).toBe("tampered");
+  });
+
+  it("a closed day whose scores changed after it was recorded is tampering", () => {
+    const v = compareWithLedger(report({ scores: { locked: 3, revised: 0, pendingRevision: 0, changed: [{ day: "2026-12-01", recorded: 85, now: 92.1 }] } }), {
+      available: true,
+      checkpoints: [cp(3), cp(5)],
+    });
+    expect(v.state).toBe("tampered");
+    expect(v.details).toContain("The daily score of 1 Dec 2026 was changed after it was recorded: recorded 85, now 92.1.");
+  });
+
+  it("a closed day whose scores were deleted is tampering, even with the ledger unreachable", () => {
+    const v = compareWithLedger(report({ scores: { locked: 3, revised: 0, pendingRevision: 0, changed: [{ day: "2026-12-01", recorded: 85, now: null }] } }), {
+      available: false,
+      error: "UNAVAILABLE",
+    });
+    expect(v.state).toBe("tampered");
+    expect(v.details[0]).toMatch(/scores of 1 Dec 2026 were removed/);
+  });
+
+  it("an edited grade history or a published grade without a recorded change is tampering", () => {
+    const edited = compareWithLedger(
+      report({ grades: { changes: 2, problems: [{ changedAt: "2026-11-30T08:00:00Z", problem: "changed in the grade history" }], currentMatches: true } }),
+      { available: true, checkpoints: [cp(3), cp(5)] },
+    );
+    expect(edited.state).toBe("tampered");
+    expect(edited.details).toContain("A grade change of 30 Nov 2026 was changed in the grade history.");
+
+    const published = compareWithLedger(report({ grades: { changes: 2, problems: [], currentMatches: false } }), {
+      available: true,
+      checkpoints: [cp(3), cp(5)],
+    });
+    expect(published.state).toBe("tampered");
+    expect(published.details).toContain("The published grade differs from the last grade change recorded on the chain.");
+  });
+
+  it("days revised because of late data are explained, not treated as tampering", () => {
+    const v = compareWithLedger(report({ scores: { locked: 5, revised: 1, pendingRevision: 2, changed: [] } }), {
+      available: true,
+      checkpoints: [cp(3), cp(5)],
+    });
+    expect(v.state).toBe("verified");
+    expect(v.details).toContain("1 closed day was revised because monitoring data arrived late; the earlier figures stay on the chain.");
+    expect(v.details).toContain("2 closed days have late monitoring data that will be recorded as a revision within the hour.");
+  });
+
+  it("labels each day on the timeline", () => {
+    const day = { ledgerStatus: null, ledgerBlock: null, revisions: 0, samples: 0 } as const;
+    expect(dayLedgerLabel(day)).toBe("—");
+    expect(dayLedgerLabel({ ...day, samples: 40 })).toBe("Not closed yet");
+    expect(dayLedgerLabel({ ...day, samples: 40, ledgerStatus: "pending", revisions: 1 })).toBe("Anchoring…");
+    expect(dayLedgerLabel({ ...day, samples: 40, ledgerStatus: "verified", ledgerBlock: 14, revisions: 2 })).toBe("Block #14 · revised");
   });
 
   it("labels each record's anchoring", () => {

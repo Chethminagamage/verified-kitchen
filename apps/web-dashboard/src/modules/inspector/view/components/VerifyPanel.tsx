@@ -34,9 +34,10 @@ export default function VerifyPanel({ kitchenId, timeZone }: { kitchenId: string
   return (
     <div>
       <p className="text-sm leading-6 text-slate-600">
-        Every violation, status change and inspection is written into the kitchen&apos;s tamper-evident audit chain, and the chain is
-        anchored on a blockchain ledger that the Health Authority holds its own copy of. Verifying checks that no record was changed,
-        removed or re-ordered since it was recorded, by anyone, including the platform.
+        Every violation, status change, inspection, grade change and closed day&apos;s hygiene score is written into the kitchen&apos;s
+        tamper-evident audit chain, and the chain is anchored on a blockchain ledger that the Health Authority holds its own copy of.
+        Verifying checks that no record was changed, removed or re-ordered since it was recorded, by anyone, including the platform,
+        and that the scores and grade shown today still match what was recorded.
       </p>
 
       <form action={action} className="mt-4">
@@ -87,6 +88,17 @@ export default function VerifyPanel({ kitchenId, timeZone }: { kitchenId: string
                 <div>
                   <dt className="text-xs text-slate-500">Latest block</dt>
                   <dd className="font-mono text-slate-900">{r.lastBlock === null ? "—" : `#${r.lastBlock}`}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">Days recorded</dt>
+                  <dd className="font-semibold tabular-nums text-slate-900">
+                    {r.scores.locked}
+                    {r.scores.revised > 0 && <span className="font-normal text-slate-500"> · {r.scores.revised} revised</span>}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">Grade changes recorded</dt>
+                  <dd className="font-semibold tabular-nums text-slate-900">{r.grades.changes}</dd>
                 </div>
               </dl>
               {v.checkedCheckpoints.length > 0 && (

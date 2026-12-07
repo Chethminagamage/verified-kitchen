@@ -62,7 +62,7 @@ camera ─► newest frame only ─► crop worker region ─► YOLO (CoreML, N
 ```bash
 cd services/edge-service
 uv sync --extra vision                                   # Ultralytics, OpenCV, coremltools (macOS)
-mkdir -p models && cp ~/Downloads/model-test/ppe_yolo26n_best.mlpackage models/   # model is git-ignored
+mkdir -p models && cp <trained>/ppe_yolo26n_r02.mlpackage models/   # model is git-ignored (training: ml/ppe/)
 ../../infrastructure/mosquitto/add-device.sh vk-cam-01   # camera broker account -> .env
 ```
 

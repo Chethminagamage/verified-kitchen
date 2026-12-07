@@ -382,7 +382,7 @@ def cmd_vision(args: argparse.Namespace) -> int:
     detector = YoloDetector(vs.model_path, imgsz=vs.vision_imgsz, conf=vs.vision_conf)
     food_detector = None
     if vs.food_model_path.exists():
-        food_detector = YoloDetector(vs.food_model_path, imgsz=vs.vision_imgsz, conf=vs.vision_conf)
+        food_detector = YoloDetector(vs.food_model_path, imgsz=vs.vision_imgsz, conf=vs.vision_food_conf)
         log.info("food-prep model %s: %s", food_detector.model_version, ", ".join(food_detector.class_names.values()))
     else:
         log.info("no food-prep model at %s: PPE only", vs.food_model_path)

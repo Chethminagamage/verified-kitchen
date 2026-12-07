@@ -5,7 +5,7 @@
 #   ./dev.sh                    broker + edge service + website
 #   ./dev.sh --vision           ... + camera / PPE detection (webcam or RTSP camera)
 #   ./dev.sh --vision --preview ... and show the camera on screen (setup only; nothing saved)
-#   ./dev.sh --vision --source=~/vk-data/demo/foodprep_demo.mp4
+#   ./dev.sh --vision --source=~/vk-data/demo/demo_full_r01_r02.mp4
 #                               ... analyse a recording instead of the camera (demo / testing)
 #   ./dev.sh --no-web           broker + edge service only (options can be combined)
 #
